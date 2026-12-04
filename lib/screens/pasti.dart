@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/store.dart';
 import '../theme.dart';
 import 'cibo.dart';
 
@@ -542,11 +543,13 @@ class ProspettoDietaPage extends StatelessWidget {
                 : state == 1
                 ? C.badBg
                 : C.chip,
-            border: state == 0
+            border: (state == 0 || state == -1)
                 ? null
                 : Border.all(color: state == 2 ? _orangeRing : _ring),
           ),
-          child: state == 0
+          child: state == -1
+              ? null
+              : state == 0
               ? const Icon(Icons.check, size: 18, color: C.accent)
               : state == 1
               ? const Icon(Icons.close, size: 16, color: C.bad)
@@ -587,68 +590,107 @@ class ProspettoDietaPage extends StatelessWidget {
     ),
   );
   @override
-  Widget build(BuildContext context) => SubPage(
-    'PROSPETTO',
-    '9 – 15 NOV',
-    [
-      subTitle('Dieta\ndella settimana', size: 40, top: 18),
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(
-          '1 cheat day concesso · 1 superato',
-          style: outfit(12, color: C.mute),
-        ),
-      ),
-      const SizedBox(height: 18),
-      Row(
-        children: [
-          _day('L', 0),
-          _day('M', 0),
-          _day('M', 1),
-          _day('G', 0),
-          _day('V', 0),
-          _day('S', 2),
-          _day('D', 1),
-        ],
-      ),
-      _sec('DETTAGLIO'),
-      _det(
-        _circle(
-          const Icon(Icons.close, size: 16, color: C.bad),
-          bg: C.badBg,
-          ring: _ring,
-        ),
-        'Mer 11',
-        '+420 kcal · oltre la tolleranza',
-      ),
-      _det(
-        _circle(
-          Text('!', style: outfit(14, color: _orange)),
-          bg: _orangeBg,
-          ring: _orangeRing,
-        ),
-        'Sab 14',
-        'Cheat day · +160 kcal · NOVA 4: 2',
-      ),
-      _det(
-        _circle(
-          const Icon(Icons.close, size: 16, color: C.bad),
-          bg: C.badBg,
-          ring: _ring,
-        ),
-        'Dom 15',
-        'Secondo cheat day: superata la quota',
-      ),
-      const SizedBox(height: 6),
-      Row(
-        children: [
-          _n('4', 'rispettati', C.ink),
-          _n('1', 'cheat day', _orange),
-          _n('2', 'rossi', C.bad),
-        ],
-      ),
-    ],
-    bottom: const WideButton('Registra', Icons.add),
-    dockLabel: 'Registra',
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
   );
+
+  Widget _inner(BuildContext context) {
+    final week = store.weekOf(store.today);
+    final allowed = 1;
+    var cheats = 0;
+    // 0 ok, 1 cheat day, 2 rosso, -1 niente registrato
+    final states = <int>[];
+    for (final d in week) {
+      final ds = store.dietState(d);
+      if (ds == null) {
+        states.add(-1);
+      } else if (ds == 1) {
+        cheats++;
+        states.add(cheats > allowed ? 2 : 1);
+      } else {
+        states.add(ds);
+      }
+    }
+    const names = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+    const letters = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+    final details = <Widget>[];
+    for (var i = 0; i < 7; i++) {
+      if (states[i] < 1) continue;
+      final d = week[i];
+      final over = store.kcalOn(d) - store.kcalCeiling;
+      final label = '${names[i]} ${d.day}';
+      if (states[i] == 1) {
+        details.add(
+          _det(
+            _circle(
+              Text('!', style: outfit(14, color: _orange)),
+              bg: _orangeBg,
+              ring: _orangeRing,
+            ),
+            label,
+            'Cheat day · +$over kcal',
+          ),
+        );
+      } else {
+        details.add(
+          _det(
+            _circle(
+              const Icon(Icons.close, size: 16, color: C.bad),
+              bg: C.badBg,
+              ring: _ring,
+            ),
+            label,
+            over > 300
+                ? '+$over kcal · oltre la tolleranza'
+                : 'Cheat day oltre la quota concessa',
+          ),
+        );
+      }
+    }
+    final ok = states.where((x) => x == 0).length;
+    final cheat = states.where((x) => x == 1).length;
+    final red = states.where((x) => x == 2).length;
+    return SubPage(
+      'PROSPETTO',
+      '${week.first.day} – ${fmtShort(week.last).toUpperCase()}',
+      [
+        subTitle('Dieta\ndella settimana', size: 40, top: 18),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            '$allowed cheat day concesso · ${cheats > allowed ? cheats - allowed : 0} superato',
+            style: outfit(12, color: C.mute),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            for (var i = 0; i < 7; i++)
+              _day(
+                letters[i],
+                states[i] == 1 ? 2 : (states[i] == 2 ? 1 : states[i]),
+              ),
+          ],
+        ),
+        _sec('DETTAGLIO'),
+        if (details.isEmpty)
+          Text(
+            'Nessuna giornata fuori tetto questa settimana.',
+            style: outfit(13, color: C.mute),
+          ),
+        ...details,
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            _n('$ok', 'rispettati', C.ink),
+            _n('$cheat', 'cheat day', _orange),
+            _n('$red', 'rossi', C.bad),
+          ],
+        ),
+      ],
+      bottom: const WideButton('Registra', Icons.add),
+      dockLabel: 'Registra',
+    );
+  }
 }

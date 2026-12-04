@@ -139,6 +139,47 @@ class Store extends ChangeNotifier {
 
   int stepsOn(DateTime d) => steps[dayKey(d)] ?? 0;
 
+  /// Lunedì–domenica della settimana di [d].
+  List<DateTime> weekOf(DateTime d) {
+    final mon = DateTime(
+      d.year,
+      d.month,
+      d.day,
+    ).subtract(Duration(days: d.weekday - 1));
+    return [for (var i = 0; i < 7; i++) mon.add(Duration(days: i))];
+  }
+
+  /// 0 = nel tetto, 1 = cheat day (entro +300), 2 = oltre, null = niente registrato.
+  int? dietState(DateTime d) {
+    final k = kcalOn(d);
+    if (k == 0) return null;
+    if (k <= kcalCeiling) return 0;
+    return k <= kcalCeiling + 300 ? 1 : 2;
+  }
+
+  /// Quota di kcal per gruppo NOVA (1..4) in un giorno, in percentuale.
+  Map<int, int> novaPercent(DateTime d) {
+    final tot = kcalOn(d);
+    final r = {1: 0, 2: 0, 3: 0, 4: 0};
+    if (tot == 0) return r;
+    for (final m in mealsOn(d)) {
+      r[m.nova.clamp(1, 4)] = r[m.nova.clamp(1, 4)]! + m.kcal;
+    }
+    return r.map((k, v) => MapEntry(k, (v * 100 / tot).round()));
+  }
+
+  bool hasNova4(DateTime d) => mealsOn(d).any((m) => m.nova == 4);
+
+  /// Media di una grandezza sui giorni della settimana che hanno pasti.
+  double weekAvg(DateTime d, double Function(MealEntry) f) {
+    final days = weekOf(d).where((x) => mealsOn(x).isNotEmpty).toList();
+    if (days.isEmpty) return 0;
+    return days.fold(0.0, (a, x) => a + sumOn(x, f)) / days.length;
+  }
+
+  int dietOkDays(DateTime d) =>
+      weekOf(d).where((x) => dietState(x) == 0 && !hasNova4(x)).length;
+
   // ------------------------------------------------------------ scritture
   void addWeight(double kg, {String source = 'A mano'}) {
     weights.add(WeightEntry(DateTime.now(), kg, source));
@@ -157,8 +198,9 @@ class Store extends ChangeNotifier {
     _changed();
   }
 
-  void setIdeal(double kg) {
+  void setIdeal(double kg, {int? height}) {
     idealKg = kg;
+    if (height != null) heightCm = height;
     _changed();
   }
 
@@ -204,26 +246,61 @@ class Store extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       final s = p.getString(_key);
       if (s == null) return;
-      final j = jsonDecode(s) as Map<String, dynamic>;
-      kcalCeiling = j['ceiling'];
-      stepsGoal = j['goal'];
-      idealKg = (j['ideal'] as num).toDouble();
-      heightCm = j['height'];
-      weights
-        ..clear()
-        ..addAll((j['weights'] as List).map((e) => WeightEntry.fromJson(e)));
-      meals
-        ..clear()
-        ..addAll((j['meals'] as List).map((e) => MealEntry.fromJson(e)));
-      moods
-        ..clear()
-        ..addAll((j['moods'] as List).map((e) => MoodEntry.fromJson(e)));
-      steps
-        ..clear()
-        ..addAll(Map<String, int>.from(j['steps']));
-      demo = false;
-      notifyListeners();
+      importJson(s, save: false);
     } catch (_) {}
+  }
+
+  String exportJson() => const JsonEncoder.withIndent('  ').convert(toJson());
+
+  String exportCsv() {
+    final b = StringBuffer('tipo,data,voce,valore,unita,note\n');
+    String q(String v) => '"${v.replaceAll('"', '""')}"';
+    for (final w in weights) {
+      b.writeln('peso,${w.at.toIso8601String()},${q(w.source)},${w.kg},kg,');
+    }
+    for (final m in meals) {
+      b.writeln(
+        'pasto,${m.at.toIso8601String()},${q('${m.slot}: ${m.name}')},${m.kcal},kcal,'
+        '${q('carb ${m.carbs.round()} g · prot ${m.protein.round()} g · grassi ${m.fat.round()} g · NOVA ${m.nova}')}',
+      );
+    }
+    for (final m in moods) {
+      b.writeln(
+        'umore,${dayKey(m.day)},${q(m.label)},${m.mood},,${q(m.feelings.join(' · '))}',
+      );
+    }
+    steps.forEach((d, n) => b.writeln('passi,$d,,$n,passi,'));
+    return b.toString();
+  }
+
+  /// Sostituisce i dati con quelli di un backup JSON. Lancia se non è valido.
+  void importJson(String text, {bool save = true}) {
+    final j = jsonDecode(text) as Map<String, dynamic>;
+    final w = (j['weights'] as List)
+        .map((e) => WeightEntry.fromJson(e))
+        .toList();
+    final m = (j['meals'] as List).map((e) => MealEntry.fromJson(e)).toList();
+    final mo = (j['moods'] as List).map((e) => MoodEntry.fromJson(e)).toList();
+    final st = Map<String, int>.from(j['steps']);
+    kcalCeiling = j['ceiling'];
+    stepsGoal = j['goal'];
+    idealKg = (j['ideal'] as num).toDouble();
+    heightCm = j['height'];
+    weights
+      ..clear()
+      ..addAll(w);
+    meals
+      ..clear()
+      ..addAll(m);
+    moods
+      ..clear()
+      ..addAll(mo);
+    steps
+      ..clear()
+      ..addAll(st);
+    demo = false;
+    notifyListeners();
+    if (save) _save();
   }
 
   void _seedDemo() {
@@ -306,6 +383,20 @@ class Store extends ChangeNotifier {
         nova: 1,
       ),
     ]);
+    const past = [1718, 1790, 1760, 2100, 1780, 1700];
+    for (var i = 0; i < past.length; i++) {
+      meals.add(
+        MealEntry(
+          d0.subtract(Duration(days: i + 1)).add(const Duration(hours: 13)),
+          'Pranzo',
+          'Giornata di esempio',
+          past[i],
+          carbs: past[i] * .11,
+          protein: past[i] * .057,
+          fat: past[i] * .031,
+        ),
+      );
+    }
     moods.add(MoodEntry(d0, 2, ['Motivato', 'Grato']));
     steps[dayKey(d0)] = 7842;
   }

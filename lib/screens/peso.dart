@@ -744,14 +744,29 @@ class _NuovaMisurazioneState extends State<NuovaMisurazionePage> {
 }
 
 // ------------------------------------------------------------ PESO IDEALE
-class PesoIdealePage extends StatelessWidget {
+class PesoIdealePage extends StatefulWidget {
   const PesoIdealePage({super.key});
+  @override
+  State<PesoIdealePage> createState() => _PesoIdealeState();
+}
+
+class _PesoIdealeState extends State<PesoIdealePage> {
+  double kg = store.idealKg;
+  int cm = store.heightCm;
+  Widget _tap(Widget w, VoidCallback f) => GestureDetector(onTap: f, child: w);
   @override
   Widget build(BuildContext context) => SubPage(
     'PESO IDEALE',
     'PESO',
     dock: false,
-    bottom: const WideButton('Salva peso ideale', Icons.check),
+    bottom: WideButton(
+      'Salva peso ideale',
+      Icons.check,
+      onTap: () {
+        store.setIdeal(kg, height: cm);
+        Navigator.pop(context);
+      },
+    ),
     [
       subTitle('Qual è il tuo\npeso ideale?', size: 44),
       const SizedBox(height: 8),
@@ -763,27 +778,33 @@ class PesoIdealePage extends StatelessWidget {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _round('−'),
-          Text('85.0', style: ndot(72, ls: 2.9)),
-          _round('+'),
+          _tap(
+            _round('−'),
+            () => setState(() => kg = ((kg - .5) * 10).round() / 10),
+          ),
+          Text(fmtKg(kg), style: ndot(72, ls: 2.9)),
+          _tap(
+            _round('+'),
+            () => setState(() => kg = ((kg + .5) * 10).round() / 10),
+          ),
         ],
       ),
       const SizedBox(height: 4),
-      Center(child: label('KG · MANCANO 25.5 KG DA OGGI', size: 12, ls: 1.4)),
+      Center(
+        child: label(
+          'KG · ${store.weightNow >= kg ? 'MANCANO' : 'SOTTO DI'} ${fmtKg((store.weightNow - kg).abs())} KG DA OGGI',
+          size: 12,
+          ls: 1.4,
+        ),
+      ),
       _lbl('SUGGERITI', top: 30),
       const SizedBox(height: 10),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final (t, on) in [
-            ('75.0', false),
-            ('80.0', false),
-            ('85.0', true),
-            ('90.0', false),
-            ('+ altro', false),
-          ])
-            _chip(t, on),
+          for (final v in [75.0, 80.0, 85.0, 90.0])
+            _tap(_chip(fmtKg(v), v == kg), () => setState(() => kg = v)),
         ],
       ),
       _lbl("ALTEZZA · PER IL CALCOLO DELL'IMC", top: 26),
@@ -799,17 +820,17 @@ class PesoIdealePage extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _round('−', s: 40, fs: 22),
+            _tap(_round('−', s: 40, fs: 22), () => setState(() => cm--)),
             Row(
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text('185', style: ndot(30, ls: 1.2)),
+                Text('$cm', style: ndot(30, ls: 1.2)),
                 const SizedBox(width: 6),
                 Text('cm', style: outfit(14)),
               ],
             ),
-            _round('+', s: 40, fs: 22),
+            _tap(_round('+', s: 40, fs: 22), () => setState(() => cm++)),
           ],
         ),
       ),
@@ -833,7 +854,12 @@ class PesoIdealePage extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(child: Text('IMC a 85.0 kg · 24.8', style: outfit(14))),
+            Expanded(
+              child: Text(
+                'IMC a ${fmtKg(kg)} kg · ${(kg / ((cm / 100) * (cm / 100))).toStringAsFixed(1)}',
+                style: outfit(14),
+              ),
+            ),
             Text('peso forma', style: outfit(12, color: _green)),
           ],
         ),
@@ -859,11 +885,16 @@ class StoricoPesoPage extends StatelessWidget {
     ),
   );
   @override
-  Widget build(BuildContext context) => _page('STORICO', dockLabel: 'Storico', [
-    subTitle('Le tue\npesate', size: 40, top: 18),
-    const SizedBox(height: 12),
-    _r('Lun 9 nov · 07:12', '110.5 kg'),
-    _r('Sab 7 nov · 07:30', '110.7 kg'),
-    _r('Gio 5 nov · 07:05', '110.8 kg', last: true),
-  ]);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final list = store.weights.reversed.toList();
+      return _page('STORICO', dockLabel: 'Storico', [
+        subTitle('Le tue\npesate', size: 40, top: 18),
+        const SizedBox(height: 12),
+        for (final (i, w) in list.indexed)
+          _r(fmtWhen(w.at), '${fmtKg(w.kg)} kg', last: i == list.length - 1),
+      ]);
+    },
+  );
 }

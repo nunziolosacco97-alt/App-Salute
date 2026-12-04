@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/store.dart';
 import '../theme.dart';
 
 // Colori NOVA / stato
@@ -771,7 +772,7 @@ class _PlatePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter o) => false;
+  bool shouldRepaint(covariant _WeekPainter o) => true;
 }
 
 // ------------------------------------------------------------ NOTIFICHE
@@ -1200,7 +1201,13 @@ class AnalisiGiornoPage extends StatelessWidget {
     ),
   );
   @override
-  Widget build(BuildContext context) => SubPage('ANALISI', 'OGGI · LUN 9 NOV', [
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
+  );
+  Widget _inner(
+    BuildContext context,
+  ) => SubPage('ANALISI', 'OGGI · LUN 9 NOV', [
     subTitle('Cosa hai\nmangiato'),
     const SizedBox(height: 14),
     Glass(
@@ -1210,14 +1217,29 @@ class AnalisiGiornoPage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Energia', style: outfit(13)),
-              Text('1.482 / 1.800 kcal', style: outfit(12, color: C.mute)),
+              Text(
+                '${fmtInt(store.kcalOn(store.today))} / ${fmtInt(store.kcalCeiling)} kcal',
+                style: outfit(12, color: C.mute),
+              ),
             ],
           ),
           const SizedBox(height: 6),
-          const Bar(.82, height: 8),
-          _m('Carboidrati', '163 g / 220 g', .74),
-          _m('Proteine', '92 g / 110 g', .84),
-          _m('Grassi', '49 g / 60 g', .82),
+          Bar(store.kcalOn(store.today) / store.kcalCeiling, height: 8),
+          _m(
+            'Carboidrati',
+            '${store.sumOn(store.today, (m) => m.carbs).round()} g / ${store.carbsGoal.round()} g',
+            store.sumOn(store.today, (m) => m.carbs) / store.carbsGoal,
+          ),
+          _m(
+            'Proteine',
+            '${store.sumOn(store.today, (m) => m.protein).round()} g / ${store.proteinGoal.round()} g',
+            store.sumOn(store.today, (m) => m.protein) / store.proteinGoal,
+          ),
+          _m(
+            'Grassi',
+            '${store.sumOn(store.today, (m) => m.fat).round()} g / ${store.fatGoal.round()} g',
+            store.sumOn(store.today, (m) => m.fat) / store.fatGoal,
+          ),
         ],
       ),
     ),
@@ -1234,9 +1256,17 @@ class AnalisiGiornoPage extends StatelessWidget {
         height: 12,
         child: Row(
           children: [
-            Expanded(flex: 52, child: Container(color: _green)),
-            Expanded(flex: 8, child: Container(color: const Color(0xFF7AA83A))),
-            Expanded(flex: 40, child: Container(color: _orange)),
+            for (final (n, c) in [
+              (1, _green),
+              (2, const Color(0xFF7AA83A)),
+              (3, _orange),
+              (4, C.bad),
+            ])
+              if (store.novaPercent(store.today)[n]! > 0)
+                Expanded(
+                  flex: store.novaPercent(store.today)[n]!,
+                  child: Container(color: c),
+                ),
           ],
         ),
       ),
@@ -1245,8 +1275,13 @@ class AnalisiGiornoPage extends StatelessWidget {
     Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text('NOVA 1 · 52%', style: outfit(11, color: C.mute)),
-        Text('Nessun NOVA 4 oggi ✓', style: outfit(11, color: _green)),
+        Text(
+          'NOVA 1 · ${store.novaPercent(store.today)[1]}%',
+          style: outfit(11, color: C.mute),
+        ),
+        store.hasNova4(store.today)
+            ? Text('NOVA 4 presente oggi', style: outfit(11, color: C.bad))
+            : Text('Nessun NOVA 4 oggi ✓', style: outfit(11, color: _green)),
       ],
     ),
   ]);
@@ -1256,7 +1291,11 @@ class AnalisiGiornoPage extends StatelessWidget {
 class AndamentoCiboPage extends StatelessWidget {
   const AndamentoCiboPage({super.key});
   @override
-  Widget build(BuildContext context) => SubPage('ANDAMENTO', 'CIBO', [
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
+  );
+  Widget _inner(BuildContext context) => SubPage('ANDAMENTO', 'CIBO', [
     subTitle('La tua\nsettimana'),
     Container(
       margin: const EdgeInsets.only(top: 14),
@@ -1295,15 +1334,26 @@ class AndamentoCiboPage extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('2 – 8 NOV', style: outfit(11, color: C.mute)),
-              Text('- - tetto 1.800', style: outfit(11, color: C.mute)),
+              Text(
+                '${fmtShort(store.weekOf(store.today).first).toUpperCase()} – ${fmtShort(store.weekOf(store.today).last).toUpperCase()}',
+                style: outfit(11, color: C.mute),
+              ),
+              Text(
+                '- - tetto ${fmtInt(store.kcalCeiling)}',
+                style: outfit(11, color: C.mute),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          const SizedBox(
+          SizedBox(
             height: 150,
             width: double.infinity,
-            child: CustomPaint(painter: _WeekPainter()),
+            child: CustomPaint(
+              painter: _WeekPainter(
+                store.weekOf(store.today).map((d) => store.kcalOn(d)).toList(),
+                store.kcalCeiling,
+              ),
+            ),
           ),
         ],
       ),
@@ -1337,17 +1387,36 @@ class AndamentoCiboPage extends StatelessWidget {
       ],
     ),
     const SizedBox(height: 14),
-    const StatRow(
-      [('Media kcal', '1.853'), ('Dieta', '5/7'), ('NOVA 4', '1 giorno')],
+    StatRow(
+      [
+        (
+          'Media kcal',
+          fmtInt(store.weekAvg(store.today, (m) => m.kcal.toDouble())),
+        ),
+        ('Dieta', '${store.dietOkDays(store.today)}/7'),
+        (
+          'NOVA 4',
+          '${store.weekOf(store.today).where(store.hasNova4).length} giorni',
+        ),
+      ],
       dotValue: true,
       valueSize: 22,
     ),
     const SizedBox(height: 10),
-    const StatRow(
+    StatRow(
       [
-        ('Carb media', '205 g'),
-        ('Prot media', '104 g'),
-        ('Grassi media', '58 g'),
+        (
+          'Carb media',
+          '${store.weekAvg(store.today, (m) => m.carbs).round()} g',
+        ),
+        (
+          'Prot media',
+          '${store.weekAvg(store.today, (m) => m.protein).round()} g',
+        ),
+        (
+          'Grassi media',
+          '${store.weekAvg(store.today, (m) => m.fat).round()} g',
+        ),
       ],
       dotValue: true,
       valueSize: 20,
@@ -1356,19 +1425,19 @@ class AndamentoCiboPage extends StatelessWidget {
 }
 
 class _WeekPainter extends CustomPainter {
-  const _WeekPainter();
+  final List<int> kcal;
+  final int ceiling;
+  const _WeekPainter(this.kcal, this.ceiling);
   @override
   void paint(Canvas c, Size s) {
     final k = s.width / 298;
-    const tops = [42.3, 38.6, 40.7, 24.5, 39.1, 43.8, 18.3];
-    const cols = [
-      C.accent,
-      C.accent,
-      C.accent,
-      _orange,
-      C.accent,
-      C.accent,
-      C.bad,
+    final tops = [
+      for (final v in kcal)
+        (132 - v * (132 - 38.1) / ceiling).clamp(4.0, 132.0),
+    ];
+    final cols = [
+      for (final v in kcal)
+        v <= ceiling ? C.accent : (v <= ceiling + 300 ? _orange : C.bad),
     ];
     const days = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
     final dash = Paint()
@@ -1379,13 +1448,14 @@ class _WeekPainter extends CustomPainter {
     }
     for (var i = 0; i < 7; i++) {
       final x = (6 + 42.0 * i) * k;
-      c.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, tops[i], 28 * k, 132 - tops[i]),
-          const Radius.circular(8),
-        ),
-        Paint()..color = cols[i],
-      );
+      if (kcal[i] > 0)
+        c.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, tops[i], 28 * k, 132 - tops[i]),
+            const Radius.circular(8),
+          ),
+          Paint()..color = cols[i],
+        );
       final tp = TextPainter(
         text: TextSpan(
           text: days[i],

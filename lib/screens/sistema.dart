@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/store.dart';
 import '../theme.dart';
@@ -450,8 +451,46 @@ class ImpostazioniPage extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ DATI E BACKUP
-class DatiPage extends StatelessWidget {
+class DatiPage extends StatefulWidget {
   const DatiPage({super.key});
+  @override
+  State<DatiPage> createState() => _DatiPageState();
+}
+
+class _DatiPageState extends State<DatiPage> {
+  String format = 'CSV';
+  void _say(BuildContext c, String t) =>
+      ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
+  Future<void> _export(BuildContext c) async {
+    if (format == 'PDF')
+      return _say(c, 'PDF non ancora disponibile: usa CSV o JSON');
+    await Clipboard.setData(
+      ClipboardData(
+        text: format == 'CSV' ? store.exportCsv() : store.exportJson(),
+      ),
+    );
+    if (c.mounted) _say(c, '$format copiato negli appunti');
+  }
+
+  Future<void> _backup(BuildContext c) async {
+    await Clipboard.setData(ClipboardData(text: store.exportJson()));
+    if (c.mounted)
+      _say(
+        c,
+        'Backup copiato negli appunti: incollalo in un file o in una nota',
+      );
+  }
+
+  Future<void> _restore(BuildContext c) async {
+    final t = (await Clipboard.getData('text/plain'))?.text ?? '';
+    try {
+      store.importJson(t);
+      if (c.mounted) _say(c, 'Dati ripristinati dagli appunti');
+    } catch (_) {
+      if (c.mounted) _say(c, 'Negli appunti non c\'è un backup valido');
+    }
+  }
+
   void _confirmDelete(BuildContext context) => showDialog(
     context: context,
     builder: (c) => AlertDialog(
@@ -474,15 +513,18 @@ class DatiPage extends StatelessWidget {
       ],
     ),
   );
-  Widget _btn(String t) => Container(
-    height: 46,
-    margin: const EdgeInsets.only(top: 10),
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: C.chip,
-      borderRadius: BorderRadius.circular(23),
+  Widget _btn(String t, VoidCallback f) => GestureDetector(
+    onTap: f,
+    child: Container(
+      height: 46,
+      margin: const EdgeInsets.only(top: 10),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: C.chip,
+        borderRadius: BorderRadius.circular(23),
+      ),
+      child: Text(t, style: outfit(14)),
     ),
-    child: Text(t, style: outfit(14)),
   );
   Widget _kv(String k, String v, {double top = 0}) => Padding(
     padding: EdgeInsets.only(top: top),
@@ -504,27 +546,34 @@ class DatiPage extends StatelessWidget {
       _row(
         Icons.file_download_outlined,
         'Esporta tutto',
-        'Corsa, cibo, passi, peso e umore',
+        'Cibo, peso, passi e umore · negli appunti',
         chevron: true,
+        onTap: () => _export(context),
       ),
       Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Wrap(
           spacing: 8,
           children: [
-            for (final (i, t) in ['CSV', 'PDF', 'JSON'].indexed)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: i == 0 ? C.dark : C.chip,
-                  borderRadius: BorderRadius.circular(19),
-                ),
-                child: Text(
-                  t,
-                  style: outfit(13, color: i == 0 ? Colors.white : C.ink),
+            for (final t in ['CSV', 'PDF', 'JSON'])
+              GestureDetector(
+                onTap: () => setState(() => format = t),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t == format ? C.dark : C.chip,
+                    borderRadius: BorderRadius.circular(19),
+                  ),
+                  child: Text(
+                    t,
+                    style: outfit(
+                      13,
+                      color: t == format ? Colors.white : C.ink,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -547,8 +596,8 @@ class DatiPage extends StatelessWidget {
           ],
         ),
       ),
-      _btn('Esegui backup ora'),
-      _btn('Ripristina da backup'),
+      _btn('Esegui backup ora', () => _backup(context)),
+      _btn('Ripristina da backup', () => _restore(context)),
       _sec('ZONA DI PERICOLO'),
       GestureDetector(
         onTap: () => _confirmDelete(context),

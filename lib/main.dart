@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'data/store.dart';
+import 'platform/salute_health.dart';
 import 'screens/home.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await store.load();
+  // Sincronizzazione silenziosa con Health Connect (solo Android).
+  saluteHealth.sync();
   runApp(const AppSalute());
 }
 

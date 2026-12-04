@@ -328,6 +328,21 @@ class Store extends ChangeNotifier {
     _changed();
   }
 
+  /// Peso importato da fuori (Health Connect): salta i duplicati.
+  bool importWeight(DateTime at, double kg, String source) {
+    if (weights.any((w) => w.at == at)) return false;
+    weights.add(WeightEntry(at, kg, source));
+    weights.sort((a, b) => a.at.compareTo(b.at));
+    _changed();
+    return true;
+  }
+
+  void setSteps(DateTime d, int n) {
+    if (steps[dayKey(d)] == n) return;
+    steps[dayKey(d)] = n;
+    _changed();
+  }
+
   void addMeal(MealEntry m) {
     meals.add(m);
     _changed();

@@ -125,7 +125,9 @@ class _QuickAddState extends State<_QuickAdd> {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const CercaAlimentoPage()),
+                MaterialPageRoute(
+                  builder: (_) => CercaAlimentoPage(slot: widget.slot),
+                ),
               );
             },
             child: Container(

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../data/store.dart';
 import '../platform/open_food_facts.dart';
 import '../theme.dart';
+import 'product_dialog.dart';
 
 /// Scanner reale: inquadra un codice, cerca su Open Food Facts, aggiunge al pasto.
 /// DA PROVARE SUL TELEFONO (fotocamera + internet).
@@ -57,42 +57,7 @@ class _LiveScannerPageState extends State<LiveScannerPage> {
   }
 
   Future<void> _confirm(Product p) async {
-    final grams = TextEditingController(text: '100');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(p.name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Per 100 g: ${p.kcal.round()} kcal · C ${p.carbs.round()} · '
-              'P ${p.protein.round()} · G ${p.fat.round()}'
-              '${p.nova != null ? ' · NOVA ${p.nova}' : ''}',
-            ),
-            TextField(
-              controller: grams,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Grammi mangiati'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annulla'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Aggiungi a ${widget.slot}'),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && mounted) {
-      final g = double.tryParse(grams.text.replaceAll(',', '.')) ?? 100;
-      store.addMeal(p.toMeal(widget.slot, grams: g));
+    if (await confirmAddProduct(context, p, widget.slot) && mounted) {
       Navigator.pop(context);
     }
   }

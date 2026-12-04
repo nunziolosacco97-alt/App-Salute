@@ -1,5 +1,6 @@
 import 'package:app_salute/main.dart';
 import 'package:app_salute/screens/benessere.dart';
+import 'package:app_salute/screens/cibo.dart';
 import 'package:app_salute/screens/corsa.dart';
 import 'package:app_salute/screens/home.dart';
 import 'package:app_salute/screens/peso.dart';
@@ -127,6 +128,8 @@ void main() {
     ('Riepilogo mese', const RiepilogoMesePage()),
     ('Storico corse', const StoricoPage()),
     ('Movimento', const MovimentoPage()),
+    ('Cerca alimento', const CercaAlimentoPage()),
+    ('Cerca recenti', const CercaAlimentoPage(recenti: true)),
     ('Benessere oggi', const BenesserePage()),
     ('IMC', const ImcPage()),
     ('Andamento peso', const AndamentoPesoPage()),

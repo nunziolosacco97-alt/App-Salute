@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
+import '../platform/open_food_facts.dart';
 import '../theme.dart';
+import 'product_dialog.dart';
 import 'scanner_live.dart';
 
 // Colori NOVA / stato
@@ -172,29 +176,6 @@ Widget _chips(List<String> items, int active, {double fs = 13}) => Wrap(
         ),
       ),
   ],
-);
-
-Widget _searchBar(String text, {bool filled = false}) => Container(
-  height: 48,
-  margin: const EdgeInsets.only(top: 14),
-  padding: const EdgeInsets.symmetric(horizontal: 16),
-  decoration: BoxDecoration(
-    color: Colors.white.withValues(alpha: .7),
-    borderRadius: BorderRadius.circular(24),
-    border: Border.all(color: C.line),
-  ),
-  child: Row(
-    children: [
-      const Icon(Icons.search, size: 20, color: C.mute),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Text(text, style: outfit(15, color: filled ? C.ink : C.mute)),
-      ),
-      if (filled) Text('✕', style: outfit(13, color: C.mute)),
-      const SizedBox(width: 10),
-      const Icon(Icons.qr_code_scanner, size: 22, color: C.accent),
-    ],
-  ),
 );
 
 // ------------------------------------------------------------ SCANNER
@@ -868,93 +849,213 @@ class NotifichePage extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ RICERCA
-class CercaAlimentoPage extends StatelessWidget {
+class CercaAlimentoPage extends StatefulWidget {
   final bool recenti;
-  const CercaAlimentoPage({super.key, this.recenti = false});
+  final String slot;
+  const CercaAlimentoPage({
+    super.key,
+    this.recenti = false,
+    this.slot = 'Pranzo',
+  });
   @override
-  Widget build(BuildContext context) => SubPage('AGGIUNGI', 'PRANZO', [
-    subTitle('Cerca un\nalimento'),
-    _searchBar(recenti ? 'Cerca un alimento' : 'yogurt', filled: !recenti),
-    const SizedBox(height: 12),
-    _chips(['Tutti', 'Recenti', 'Preferiti', 'Ricette'], recenti ? 1 : 0),
-    if (!recenti) ...[
-      const SizedBox(height: 6),
-      _foodRow(1, 'Yogurt greco 0%', 'Latteria Alba', '57', 'KCAL / 100 G'),
-      _foodRow(
-        1,
-        'Yogurt bianco intero',
-        'Latteria Alba',
-        '61',
-        'KCAL / 100 G',
-      ),
-      _foodRow(
-        4,
-        'Yogurt magro alla vaniglia',
-        'Dolce Forno',
-        '52',
-        'KCAL / 100 G',
-      ),
-      _foodRow(4, 'Yogurt alla frutta', 'Dolce Forno', '98', 'KCAL / 100 G'),
-      const SizedBox(height: 12),
-      Glass(
-        child: Row(
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: 'Non lo trovi?\n', style: outfit(13)),
-                    TextSpan(
-                      text: 'Aggiungi un alimento tuo',
-                      style: outfit(11, color: C.mute),
-                    ),
-                  ],
+  State<CercaAlimentoPage> createState() => _CercaAlimentoState();
+}
+
+class _CercaAlimentoState extends State<CercaAlimentoPage> {
+  final ctl = TextEditingController();
+  late bool recenti = widget.recenti;
+  List<Product> results = [];
+  bool loading = false;
+  String? error;
+  Timer? _deb;
+
+  @override
+  void dispose() {
+    _deb?.cancel();
+    ctl.dispose();
+    super.dispose();
+  }
+
+  void _changed(String q) {
+    _deb?.cancel();
+    if (q.trim().length < 3) {
+      setState(() {
+        results = [];
+        error = null;
+        loading = false;
+      });
+      return;
+    }
+    _deb = Timer(const Duration(milliseconds: 500), () => _search(q.trim()));
+  }
+
+  Future<void> _search(String q) async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final r = await searchProducts(q);
+      if (!mounted || ctl.text.trim() != q) return;
+      setState(() {
+        results = r;
+        loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        error = 'Ricerca non riuscita: serve internet.';
+      });
+    }
+  }
+
+  Future<void> _pick(Product p) async {
+    if (await confirmAddProduct(context, p, widget.slot) && mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SubPage('AGGIUNGI', widget.slot.toUpperCase(), [
+        subTitle('Cerca un\nalimento'),
+        Container(
+          height: 48,
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .7),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: C.line),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search, size: 20, color: C.mute),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: ctl,
+                  onChanged: _changed,
+                  style: outfit(15),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    hintText: 'Cerca un alimento',
+                    hintStyle: outfit(15, color: C.mute),
+                  ),
                 ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 18, color: C.mute),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (i, t) in ['Tutti', 'Recenti'].indexed)
+              GestureDetector(
+                onTap: () => setState(() => recenti = i == 1),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (i == 1) == recenti ? C.dark : C.chip,
+                    borderRadius: BorderRadius.circular(19),
+                  ),
+                  child: Text(
+                    t,
+                    style: outfit(
+                      13,
+                      color: (i == 1) == recenti ? Colors.white : C.ink,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
-      ),
-    ] else ...[
-      _sectionLabel('OGGI · LUN 9 NOV', top: 10),
-      _foodRow(
-        1,
-        'Yogurt greco 0%',
-        '125 g · Latteria Alba',
-        '71',
-        'KCAL',
-        pad: 11,
-      ),
-      _foodRow(
-        3,
-        'Pasta integrale al pomodoro',
-        '180 g · Casa Verde',
-        '520',
-        'KCAL',
-        pad: 11,
-      ),
-      _sectionLabel('IERI · DOM 8 NOV'),
-      _foodRow(
-        1,
-        'Petto di pollo alla griglia',
-        '150 g · Generico',
-        '248',
-        'KCAL',
-        pad: 11,
-      ),
-      _foodRow(1, 'Insalata mista', '200 g · Generico', '40', 'KCAL', pad: 11),
-      _sectionLabel('SAB 7 NOV'),
-      _foodRow(
-        4,
-        'Biscotti al cioccolato',
-        '30 g · Dolce Forno',
-        '143',
-        'KCAL',
-        pad: 11,
-      ),
-    ],
-  ]);
+        const SizedBox(height: 6),
+        if (!recenti) ...[
+          if (loading)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Text('Cerco…', style: outfit(13, color: C.mute)),
+            ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Text(error!, style: outfit(13, color: C.bad)),
+            ),
+          if (!loading && error == null && results.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Text(
+                'Scrivi almeno 3 lettere. Cerca su Open Food Facts.',
+                style: outfit(13, color: C.mute),
+              ),
+            ),
+          for (final p in results)
+            GestureDetector(
+              onTap: () => _pick(p),
+              child: _foodRow(
+                p.nova ?? 1,
+                p.name,
+                p.brand ?? '',
+                '${p.kcal.round()}',
+                'KCAL / 100 G',
+              ),
+            ),
+        ] else
+          ..._recent(),
+      ]);
+
+  List<Widget> _recent() {
+    final seen = <String>{};
+    final list = [
+      for (final m in store.meals.reversed)
+        if (seen.add(m.name)) m,
+    ].take(20).toList();
+    if (list.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: Text(
+            'Niente di recente: i pasti che registri compariranno qui.',
+            style: outfit(13, color: C.mute),
+          ),
+        ),
+      ];
+    }
+    return [
+      for (final m in list)
+        GestureDetector(
+          onTap: () async {
+            store.addMeal(
+              MealEntry(
+                DateTime.now(),
+                widget.slot,
+                m.name,
+                m.kcal,
+                carbs: m.carbs,
+                protein: m.protein,
+                fat: m.fat,
+                nova: m.nova,
+              ),
+            );
+            if (mounted) Navigator.pop(context);
+          },
+          child: _foodRow(
+            m.nova,
+            m.name,
+            fmtShort(m.at),
+            '${m.kcal}',
+            'KCAL',
+            pad: 11,
+          ),
+        ),
+    ];
+  }
 }
 
 // ------------------------------------------------------------ DETTAGLIO ALIMENTO

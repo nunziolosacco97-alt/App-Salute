@@ -24,6 +24,7 @@ class SubPage extends StatelessWidget {
   final bool dock;
   final Section section;
   final String? dockLabel;
+  final VoidCallback? onDock;
   const SubPage(
     this.title,
     this.right,
@@ -32,6 +33,7 @@ class SubPage extends StatelessWidget {
     this.dock = true,
     this.section = Section.cibo,
     this.dockLabel,
+    this.onDock,
   });
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -40,6 +42,7 @@ class SubPage extends StatelessWidget {
       right: right,
       dock: dock ? section : null,
       dockLabel: dockLabel,
+      onDockActive: onDock,
       action: bottom,
       body: ShaderMask(
         shaderCallback: (r) => const LinearGradient(

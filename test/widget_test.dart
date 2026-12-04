@@ -81,6 +81,30 @@ void main() {
     expect(store.dietState(d), 2);
   });
 
+  test('obiettivi: manuale, automatico e backup', () {
+    store.clearAll();
+    final d = DateTime.now();
+    final manual = Goal('a', 'Leggere', '', 'Altro', 6, 3, false);
+    final steps = Goal('b', 'Passi', '', 'Movimento', 3, 7, true);
+    store.saveGoal(manual);
+    store.saveGoal(steps);
+    expect(store.goalDoneOn(manual, d), false);
+    store.toggleGoalDay(manual, d);
+    expect(store.goalDoneOn(manual, d), true);
+    expect(store.goalStreak(manual), 1);
+    expect(store.goalDoneOn(steps, d), false);
+    store.steps[dayKey(d)] = 12000;
+    expect(store.goalDoneOn(steps, d), true);
+    final json = store.exportJson();
+    store.clearAll();
+    expect(store.goals, isEmpty);
+    store.importJson(json, save: false);
+    expect(store.goals.length, 2);
+    expect(store.goalWeekDone(store.goals.first, d), 1);
+    store.deleteGoal(store.goals.first);
+    expect(store.goals.length, 1);
+  });
+
   test('umore medio e sentimenti più frequenti', () {
     store.clearAll();
     final d = DateTime.now();
@@ -98,12 +122,19 @@ void main() {
     ('Calendario', const CalendarioPage()),
     ('Riepilogo settimana', const RiepilogoSettimanaPage()),
     ('Riepilogo mese', const RiepilogoMesePage()),
+    ('Obiettivi', const ObiettiviPage()),
+    ('Nuovo obiettivo', const NuovoObiettivoPage()),
+    ('Dettaglio obiettivo', const ObiettivoDettaglioPage(goalId: 'g2')),
   ]) {
     testWidgets('$name si disegna con dati salvati', (t) async {
       ignoreOverflow();
       t.view.physicalSize = const Size(390, 1000);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
+      if (name == 'Dettaglio obiettivo') {
+        store.clearAll();
+        store.saveGoal(Goal('g2', 'Dieta', '', 'Cibo', 1, 5, true));
+      }
       await t.pumpWidget(MaterialApp(home: page));
       await t.pump();
       expect(noException(t), true);

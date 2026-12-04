@@ -84,6 +84,51 @@ class MoodEntry {
   );
 }
 
+class Goal {
+  final String id;
+  String name,
+      desc,
+      category; // category: Sport, Cibo, Movimento, Benessere, Altro
+  int icon; // indice in Goal.icons
+  int perWeek; // 1..7 giorni a settimana
+  bool auto;
+  final Set<String> done; // giorni segnati a mano (dayKey)
+  Goal(
+    this.id,
+    this.name,
+    this.desc,
+    this.category,
+    this.icon,
+    this.perWeek,
+    this.auto, [
+    Set<String>? done,
+  ]) : done = done ?? {};
+
+  /// Categorie per cui l'app sa calcolare da sola il giorno riuscito.
+  static const autoCategories = {'Cibo', 'Movimento', 'Benessere'};
+  bool get isAuto => auto && autoCategories.contains(category);
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'desc': desc,
+    'cat': category,
+    'icon': icon,
+    'perWeek': perWeek,
+    'auto': auto,
+    'done': done.toList(),
+  };
+  factory Goal.fromJson(Map<String, dynamic> j) => Goal(
+    j['id'],
+    j['name'],
+    j['desc'],
+    j['cat'],
+    j['icon'],
+    j['perWeek'],
+    j['auto'],
+    Set<String>.from(j['done']),
+  );
+}
+
 /// Dati dell'app, salvati in locale. All'inizio contiene dati di esempio
 /// (`demo`), che "Elimina tutti i dati" cancella.
 class Store extends ChangeNotifier {
@@ -111,6 +156,7 @@ class Store extends ChangeNotifier {
   final List<MealEntry> meals = [];
   final List<MoodEntry> moods = [];
   final Map<String, int> steps = {};
+  final List<Goal> goals = [];
 
   DateTime get today => DateTime.now();
 
@@ -216,6 +262,65 @@ class Store extends ChangeNotifier {
   int dietOkDays(DateTime d) =>
       weekOf(d).where((x) => dietState(x) == 0 && !hasNova4(x)).length;
 
+  // ------------------------------------------------------------ obiettivi
+  bool goalDoneOn(Goal g, DateTime d) {
+    if (g.isAuto) {
+      return switch (g.category) {
+        'Cibo' => dietState(d) == 0 && !hasNova4(d),
+        'Movimento' => stepsOn(d) > 0 && stepsGoalMet(d),
+        _ => moodValue(d) != null,
+      };
+    }
+    return g.done.contains(dayKey(d));
+  }
+
+  int goalWeekDone(Goal g, DateTime d) =>
+      weekOf(d).where((x) => goalDoneOn(g, x)).length;
+
+  /// Giorni di fila fino a oggi (oggi non ancora fatto non interrompe la serie).
+  int goalStreak(Goal g) {
+    var n = 0;
+    var d = DateTime(today.year, today.month, today.day);
+    if (!goalDoneOn(g, d)) d = d.subtract(const Duration(days: 1));
+    while (goalDoneOn(g, d) && n < 400) {
+      n++;
+      d = d.subtract(const Duration(days: 1));
+    }
+    return n;
+  }
+
+  int goalBestStreak(Goal g) {
+    var best = 0, cur = 0;
+    final t = DateTime(today.year, today.month, today.day);
+    for (var i = 400; i >= 0; i--) {
+      if (goalDoneOn(g, t.subtract(Duration(days: i)))) {
+        cur++;
+        if (cur > best) best = cur;
+      } else {
+        cur = 0;
+      }
+    }
+    return best;
+  }
+
+  void toggleGoalDay(Goal g, DateTime d) {
+    if (g.isAuto) return;
+    final k = dayKey(d);
+    g.done.contains(k) ? g.done.remove(k) : g.done.add(k);
+    _changed();
+  }
+
+  void saveGoal(Goal g) {
+    final i = goals.indexWhere((x) => x.id == g.id);
+    i < 0 ? goals.add(g) : goals[i] = g;
+    _changed();
+  }
+
+  void deleteGoal(Goal g) {
+    goals.removeWhere((x) => x.id == g.id);
+    _changed();
+  }
+
   // ------------------------------------------------------------ scritture
   void addWeight(double kg, {String source = 'A mano'}) {
     weights.add(WeightEntry(DateTime.now(), kg, source));
@@ -245,6 +350,7 @@ class Store extends ChangeNotifier {
     meals.clear();
     moods.clear();
     steps.clear();
+    goals.clear();
     demo = false;
     _changed();
   }
@@ -267,6 +373,7 @@ class Store extends ChangeNotifier {
     'meals': meals.map((e) => e.toJson()).toList(),
     'moods': moods.map((e) => e.toJson()).toList(),
     'steps': steps,
+    'goals': goals.map((e) => e.toJson()).toList(),
   };
 
   Future<void> _save() async {
@@ -331,9 +438,15 @@ class Store extends ChangeNotifier {
     moods
       ..clear()
       ..addAll(mo);
+    final gl = ((j['goals'] ?? []) as List)
+        .map((e) => Goal.fromJson(e))
+        .toList();
     steps
       ..clear()
       ..addAll(st);
+    goals
+      ..clear()
+      ..addAll(gl);
     demo = false;
     notifyListeners();
     if (save) _save();
@@ -449,6 +562,39 @@ class Store extends ChangeNotifier {
       steps[dayKey(d)] = ps[i];
     }
     moods.add(MoodEntry(d0, 2, ['Motivato', 'Grato']));
+    goals.addAll([
+      Goal(
+        'g1',
+        'Corsa',
+        '3 uscite a settimana verso la mezza',
+        'Sport',
+        0,
+        3,
+        false,
+        {
+          dayKey(d0.subtract(const Duration(days: 2))),
+          dayKey(d0.subtract(const Duration(days: 4))),
+        },
+      ),
+      Goal(
+        'g2',
+        'Dieta nel tetto',
+        'Tetto kcal e niente NOVA 4',
+        'Cibo',
+        1,
+        5,
+        true,
+      ),
+      Goal(
+        'g3',
+        '10.000 passi',
+        'Obiettivo giornaliero',
+        'Movimento',
+        3,
+        7,
+        true,
+      ),
+    ]);
     steps[dayKey(d0)] = 7842;
   }
 }

@@ -15,6 +15,7 @@ SubPage _page(
   String? dockLabel = 'Registra giornata',
   Widget? bottom,
   String title = 'BENESSERE',
+  VoidCallback? onDock,
 }) => SubPage(
   title,
   right,
@@ -22,6 +23,7 @@ SubPage _page(
   section: Section.benessere,
   dockLabel: dockLabel,
   bottom: bottom,
+  onDock: onDock,
 );
 
 Widget _lbl(String t, {double top = 16}) => Padding(
@@ -468,160 +470,215 @@ class _RegistraGiornataState extends State<RegistraGiornataPage> {
 }
 
 // ------------------------------------------------------------ OBIETTIVI
-class _Goal {
-  final IconData icon;
-  final String name, desc, tag;
-  final int done, total;
-  const _Goal(this.icon, this.name, this.desc, this.tag, this.done, this.total);
+const _goalIcons = [
+  Icons.directions_run,
+  Icons.block,
+  Icons.home_outlined,
+  Icons.directions_walk,
+  Icons.water_drop_outlined,
+  Icons.dark_mode_outlined,
+  Icons.menu_book_outlined,
+  Icons.favorite_border,
+];
+
+String _goalTag(Goal g) =>
+    '${g.category} · ${g.isAuto ? 'automatico' : 'manuale'}';
+
+class ObiettiviPage extends StatefulWidget {
+  const ObiettiviPage({super.key});
+  @override
+  State<ObiettiviPage> createState() => _ObiettiviState();
 }
 
-class ObiettiviPage extends StatelessWidget {
-  const ObiettiviPage({super.key});
-  static const goals = [
-    _Goal(
-      Icons.directions_run,
-      'Corsa',
-      '3 uscite a settimana verso la mezza',
-      'Sport · automatico',
-      2,
-      3,
-    ),
-    _Goal(
-      Icons.block,
-      'No dolci',
-      'Niente zuccheri aggiunti',
-      'Cibo · automatico',
-      4,
-      5,
-    ),
-    _Goal(
-      Icons.directions_walk,
-      '10.000 passi',
-      'Obiettivo giornaliero',
-      'Movimento · automatico',
-      5,
-      7,
-    ),
-  ];
-  Widget _g(BuildContext c, _Goal g) => GestureDetector(
-    onTap: () => Navigator.push(
-      c,
-      MaterialPageRoute(builder: (_) => const ObiettivoDettaglioPage()),
-    ),
-    child: Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: C.glass,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: C.line),
+class _ObiettiviState extends State<ObiettiviPage> {
+  String filter = 'Tutti';
+  Widget _g(BuildContext c, Goal g) {
+    final done = store.goalWeekDone(g, store.today);
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        c,
+        MaterialPageRoute(builder: (_) => ObiettivoDettaglioPage(goalId: g.id)),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              color: C.chip,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(g.icon, size: 22, color: C.accent),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(g.name, style: outfit(15)),
-                const SizedBox(height: 2),
-                Text(g.desc, style: outfit(11, color: C.mute)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (var i = 0; i < g.total; i++)
-                      Container(
-                        width: 9,
-                        height: 9,
-                        margin: const EdgeInsets.only(right: 5),
-                        decoration: BoxDecoration(
-                          color: i < g.done ? C.accent : C.line,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 1),
-                        child: Text(
-                          g.tag,
-                          overflow: TextOverflow.ellipsis,
-                          style: outfit(11, color: C.mute),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Text('${g.done}/${g.total}', style: ndot(24, ls: 1)),
-        ],
-      ),
-    ),
-  );
-  @override
-  Widget build(BuildContext context) =>
-      _page('9 – 15 NOV', title: 'OBIETTIVI', dockLabel: 'Nuovo', [
-        subTitle('I tuoi\nobiettivi', size: 44, top: 24),
-        const SizedBox(height: 8),
-        Text('Settimana in corso · 3 attivi', style: outfit(12, color: C.mute)),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+      child: Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: C.glass,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: C.line),
+        ),
+        child: Row(
           children: [
-            _chip('Tutti', true),
-            _chip('Sport', false),
-            _chip('Cibo', false),
-            _chip('Movimento', false),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: const BoxDecoration(
+                color: C.chip,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(_goalIcons[g.icon], size: 22, color: C.accent),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(g.name, style: outfit(15)),
+                  const SizedBox(height: 2),
+                  Text(g.desc, style: outfit(11, color: C.mute)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      for (var i = 0; i < g.perWeek; i++)
+                        Container(
+                          width: 9,
+                          height: 9,
+                          margin: const EdgeInsets.only(right: 5),
+                          decoration: BoxDecoration(
+                            color: i < done ? C.accent : C.line,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 1),
+                          child: Text(
+                            _goalTag(g),
+                            overflow: TextOverflow.ellipsis,
+                            style: outfit(11, color: C.mute),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Text('$done/${g.perWeek}', style: ndot(24, ls: 1)),
           ],
         ),
-        for (final g in goals) _g(context, g),
-      ]);
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final week = store.weekOf(store.today);
+      final list = store.goals
+          .where((g) => filter == 'Tutti' || g.category == filter)
+          .toList();
+      return _page(
+        '${week.first.day} – ${fmtShort(week.last).toUpperCase()}',
+        title: 'OBIETTIVI',
+        dockLabel: 'Nuovo',
+        onDock: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const NuovoObiettivoPage()),
+        ),
+        [
+          subTitle('I tuoi\nobiettivi', size: 44, top: 24),
+          const SizedBox(height: 8),
+          Text(
+            'Settimana in corso · ${store.goals.length} attivi',
+            style: outfit(12, color: C.mute),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in ['Tutti', 'Sport', 'Cibo', 'Movimento'])
+                GestureDetector(
+                  onTap: () => setState(() => filter = t),
+                  child: _chip(t, filter == t),
+                ),
+            ],
+          ),
+          for (final g in list) _g(context, g),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 30),
+              child: Text(
+                'Nessun obiettivo. Tocca "Nuovo" per crearne uno.',
+                style: outfit(13, color: C.mute),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
-class NuovoObiettivoPage extends StatelessWidget {
-  const NuovoObiettivoPage({super.key});
-  Widget _f(String l, String v) => Container(
+class NuovoObiettivoPage extends StatefulWidget {
+  final Goal? edit;
+  const NuovoObiettivoPage({super.key, this.edit});
+  @override
+  State<NuovoObiettivoPage> createState() => _NuovoObiettivoState();
+}
+
+class _NuovoObiettivoState extends State<NuovoObiettivoPage> {
+  late final name = TextEditingController(text: widget.edit?.name ?? '');
+  late final desc = TextEditingController(text: widget.edit?.desc ?? '');
+  late int icon = widget.edit?.icon ?? 0;
+  late String cat = widget.edit?.category ?? 'Sport';
+  late int perWeek = widget.edit?.perWeek ?? 3;
+  late bool auto = widget.edit?.auto ?? false;
+
+  Widget _f(String l, TextEditingController c) => Container(
     width: double.infinity,
     margin: const EdgeInsets.only(top: 10),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
     decoration: BoxDecoration(
       color: C.glass,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: C.line),
     ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        label(l, size: 10, ls: 1.4),
-        const SizedBox(height: 3),
-        Text(v, style: outfit(15)),
-      ],
+    child: TextField(
+      controller: c,
+      style: outfit(15),
+      decoration: InputDecoration(
+        border: InputBorder.none,
+        labelText: l,
+        labelStyle: outfit(11, color: C.mute),
+      ),
     ),
   );
-  Widget _round(String t) => Container(
-    width: 44,
-    height: 44,
-    alignment: Alignment.center,
-    decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-    child: Text(t, style: outfit(22, w: FontWeight.w300)),
+  Widget _round(String t, int d) => GestureDetector(
+    onTap: () => setState(() => perWeek = (perWeek + d).clamp(1, 7)),
+    child: Container(
+      width: 44,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
+      child: Text(t, style: outfit(22, w: FontWeight.w300)),
+    ),
   );
+  void _save() {
+    final n = name.text.trim();
+    if (n.isEmpty) return;
+    store.saveGoal(
+      Goal(
+        widget.edit?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+        n,
+        desc.text.trim(),
+        cat,
+        icon,
+        perWeek,
+        auto,
+        widget.edit?.done,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) => SubPage(
-    'NUOVO OBIETTIVO',
+    widget.edit == null ? 'NUOVO OBIETTIVO' : 'MODIFICA OBIETTIVO',
     'BENESSERE',
     dock: false,
-    bottom: const WideButton('Salva obiettivo', Icons.check),
+    bottom: WideButton('Salva obiettivo', Icons.check, onTap: _save),
     [
       _lbl('ICONA', top: 22),
       const SizedBox(height: 10),
@@ -630,43 +687,38 @@ class NuovoObiettivoPage extends StatelessWidget {
         runSpacing: 10,
         alignment: WrapAlignment.spaceBetween,
         children: [
-          for (final (i, ic) in [
-            Icons.directions_run,
-            Icons.block,
-            Icons.home_outlined,
-            Icons.directions_walk,
-            Icons.water_drop_outlined,
-            Icons.dark_mode_outlined,
-            Icons.menu_book_outlined,
-            Icons.favorite_border,
-          ].indexed)
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                color: i == 1 ? C.dark : C.chip,
-                shape: BoxShape.circle,
+          for (final (i, ic) in _goalIcons.indexed)
+            GestureDetector(
+              onTap: () => setState(() => icon = i),
+              child: Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: i == icon ? C.dark : C.chip,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  ic,
+                  size: 24,
+                  color: i == icon ? Colors.white : C.ink,
+                ),
               ),
-              child: Icon(ic, size: 24, color: i == 1 ? Colors.white : C.ink),
             ),
         ],
       ),
-      _f('NOME', 'No dolci'),
-      _f('DESCRIZIONE', 'Niente zuccheri aggiunti né ultra-processati dolci'),
+      _f('NOME', name),
+      _f('DESCRIZIONE', desc),
       _lbl('CATEGORIA'),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final (t, o) in [
-            ('Sport', false),
-            ('Cibo', true),
-            ('Movimento', false),
-            ('Benessere', false),
-            ('Altro', false),
-          ])
-            _chip(t, o),
+          for (final t in ['Sport', 'Cibo', 'Movimento', 'Benessere', 'Altro'])
+            GestureDetector(
+              onTap: () => setState(() => cat = t),
+              child: _chip(t, cat == t),
+            ),
         ],
       ),
       _lbl('FREQUENZA'),
@@ -674,31 +726,49 @@ class NuovoObiettivoPage extends StatelessWidget {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _round('−'),
+          _round('−', -1),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('5', style: ndot(48, ls: 1.9)),
+              Text('$perWeek', style: ndot(48, ls: 1.9)),
               const SizedBox(width: 8),
               Text('giorni a settimana', style: outfit(15)),
             ],
           ),
-          _round('+'),
+          _round('+', 1),
         ],
       ),
       _lbl('COME LO TRACCI'),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
-        children: [_chip('Automatico', true), _chip('Manuale', false)],
+        children: [
+          GestureDetector(
+            onTap: () => setState(() => auto = true),
+            child: _chip('Automatico', auto),
+          ),
+          GestureDetector(
+            onTap: () => setState(() => auto = false),
+            child: _chip('Manuale', !auto),
+          ),
+        ],
       ),
+      if (auto && !Goal.autoCategories.contains(cat))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            'Per questa categoria il tracciamento resta manuale.',
+            style: outfit(11, color: C.mute),
+          ),
+        ),
     ],
   );
 }
 
 class ObiettivoDettaglioPage extends StatelessWidget {
-  const ObiettivoDettaglioPage({super.key});
+  final String goalId;
+  const ObiettivoDettaglioPage({super.key, required this.goalId});
   Widget _col(double h, Color c, String t) => Expanded(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -721,130 +791,193 @@ class ObiettivoDettaglioPage extends StatelessWidget {
       ),
     ),
   );
+
   @override
-  Widget build(BuildContext context) => SubPage(
-    'OBIETTIVO',
-    'COSTRUITO · CIBO',
-    section: Section.benessere,
-    dockLabel: 'Obiettivo',
-    bottom: Row(
-      children: [
-        Expanded(
-          child: Container(
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: C.dark,
-              borderRadius: BorderRadius.circular(25),
-            ),
-            child: Text('Modifica', style: outfit(15, color: Colors.white)),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: C.badBg,
-            borderRadius: BorderRadius.circular(25),
-          ),
-          child: Text('Elimina', style: outfit(15, color: C.bad)),
-        ),
-      ],
-    ),
-    [
-      const SizedBox(height: 30),
-      Center(
-        child: Container(
-          width: 88,
-          height: 88,
-          decoration: const BoxDecoration(
-            color: C.dark,
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.block, size: 40, color: Colors.white),
-        ),
-      ),
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 20),
-          child: Text(
-            'No dolci',
-            style: outfit(40, w: FontWeight.w300, h: 1.1),
-          ),
-        ),
-      ),
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            '5 giorni a settimana · automatico',
-            style: outfit(12, color: C.mute),
-          ),
-        ),
-      ),
-      Center(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Text(
-            'Niente zuccheri aggiunti né ultra-processati dolci',
-            style: outfit(13, color: C.mute),
-          ),
-        ),
-      ),
-      _lbl('QUESTA SETTIMANA', top: 36),
-      const SizedBox(height: 10),
-      _week([0, 0, 1, 0, 0, 2, 2], size: 40),
-      _days(w: 40),
-      Padding(
-        padding: const EdgeInsets.only(top: 30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 22),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .35),
-            border: const Border.symmetric(
-              horizontal: BorderSide(color: C.line),
-            ),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              children: [
-                for (final (i, (a, b)) in [
-                  ('4/5', 'settimana'),
-                  ('2', 'giorni di fila'),
-                  ('11', 'miglior serie'),
-                ].indexed) ...[
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(a, style: ndot(38, ls: 1.5)),
-                        Text(b, style: outfit(11, color: C.mute)),
-                      ],
-                    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final g = store.goals.where((x) => x.id == goalId).firstOrNull;
+      if (g == null) return const SizedBox();
+      final today = DateTime(
+        store.today.year,
+        store.today.month,
+        store.today.day,
+      );
+      final week = store.weekOf(today);
+      return SubPage(
+        'OBIETTIVO',
+        '${g.isAuto ? 'AUTOMATICO' : 'MANUALE'} · ${g.category.toUpperCase()}',
+        section: Section.benessere,
+        dockLabel: 'Obiettivo',
+        bottom: Row(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => NuovoObiettivoPage(edit: g),
                   ),
-                  if (i < 2) const VerticalDivider(width: 1, color: C.line),
-                ],
+                ),
+                child: Container(
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: C.dark,
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                  child: Text(
+                    'Modifica',
+                    style: outfit(15, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: () {
+                store.deleteGoal(g);
+                Navigator.pop(context);
+              },
+              child: Container(
+                height: 50,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: C.badBg,
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: Text('Elimina', style: outfit(15, color: C.bad)),
+              ),
+            ),
+          ],
+        ),
+        [
+          const SizedBox(height: 30),
+          Center(
+            child: Container(
+              width: 88,
+              height: 88,
+              decoration: const BoxDecoration(
+                color: C.dark,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(_goalIcons[g.icon], size: 40, color: Colors.white),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: Text(
+                g.name,
+                style: outfit(40, w: FontWeight.w300, h: 1.1),
+              ),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                '${g.perWeek} giorni a settimana · ${g.isAuto ? 'automatico' : 'manuale'}',
+                style: outfit(12, color: C.mute),
+              ),
+            ),
+          ),
+          if (g.desc.isNotEmpty)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(g.desc, style: outfit(13, color: C.mute)),
+              ),
+            ),
+          _lbl('QUESTA SETTIMANA', top: 36),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final d in week)
+                GestureDetector(
+                  onTap: g.isAuto || d.isAfter(today)
+                      ? null
+                      : () => store.toggleGoalDay(g, d),
+                  child: _state(
+                    store.goalDoneOn(g, d) ? 0 : (d.isBefore(today) ? 1 : 2),
+                    size: 40,
+                  ),
+                ),
+            ],
+          ),
+          _days(w: 40),
+          if (!g.isAuto)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Tocca un giorno per segnarlo fatto o no.',
+                style: outfit(11, color: C.mute),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 30),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .35),
+                border: const Border.symmetric(
+                  horizontal: BorderSide(color: C.line),
+                ),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  children: [
+                    for (final (i, (a, b)) in [
+                      (
+                        '${store.goalWeekDone(g, today)}/${g.perWeek}',
+                        'settimana',
+                      ),
+                      ('${store.goalStreak(g)}', 'giorni di fila'),
+                      ('${store.goalBestStreak(g)}', 'miglior serie'),
+                    ].indexed) ...[
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(a, style: ndot(38, ls: 1.5)),
+                            Text(b, style: outfit(11, color: C.mute)),
+                          ],
+                        ),
+                      ),
+                      if (i < 2) const VerticalDivider(width: 1, color: C.line),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _lbl('ULTIME 4 SETTIMANE', top: 32),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 130,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var w = 3; w >= 0; w--)
+                  () {
+                    final d = today.subtract(Duration(days: 7 * w));
+                    final n = store.goalWeekDone(g, d);
+                    final ok = n >= g.perWeek;
+                    return _col(
+                      8 + 88.0 * (n / g.perWeek).clamp(0, 1),
+                      ok
+                          ? C.accent
+                          : (w == 0 ? C.accent3 : const Color(0xFFF0B6B1)),
+                      '$n/${g.perWeek}',
+                    );
+                  }(),
               ],
             ),
           ),
-        ),
-      ),
-      _lbl('ULTIME 4 SETTIMANE', top: 32),
-      const SizedBox(height: 10),
-      SizedBox(
-        height: 130,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _col(96, C.accent3, '5/5'),
-            _col(58, const Color(0xFFF0B6B1), '3/5'),
-            _col(96, C.accent3, '5/5'),
-            _col(77, C.accent, '4/5'),
-          ],
-        ),
-      ),
-    ],
+        ],
+      );
+    },
   );
 }
 

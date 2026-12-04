@@ -332,12 +332,13 @@ class Bar extends StatelessWidget {
 class Tag extends StatelessWidget {
   final String text;
   final bool dark;
-  const Tag(this.text, {super.key, this.dark = false});
+  final Color? bg;
+  const Tag(this.text, {super.key, this.dark = false, this.bg});
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-            color: dark ? C.dark : C.chip, borderRadius: BorderRadius.circular(18)),
+            color: dark ? C.dark : (bg ?? C.chip), borderRadius: BorderRadius.circular(18)),
         child: Text(text, style: outfit(12, color: dark ? Colors.white : C.ink)),
       );
 }
@@ -352,7 +353,7 @@ class PrimaryButton extends StatelessWidget {
         onTap: onTap,
         child: Container(
           height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 26),
+          padding: const EdgeInsets.fromLTRB(30, 0, 22, 0),
           decoration: BoxDecoration(
               color: C.dark, borderRadius: BorderRadius.circular(27)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -363,3 +364,9 @@ class PrimaryButton extends StatelessWidget {
         ),
       );
 }
+
+/// Pallino blu accanto ai numeri grandi (vedi Sport e Peso).
+Widget accentDot({double size = 8, double top = 6}) => Padding(
+    padding: EdgeInsets.only(left: 6, top: top),
+    child: Container(
+        width: size, height: size, decoration: const BoxDecoration(color: C.accent, shape: BoxShape.circle)));

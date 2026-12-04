@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/store.dart';
+import '../platform/run_tracker.dart';
 import '../theme.dart';
 import 'home.dart';
 
@@ -353,12 +356,15 @@ class StoricoPage extends StatelessWidget {
                   ),
                 ),
               for (final r in runs.take(20))
-                _run(
-                  fmtShort(r.at),
-                  '${fmtDur(r.seconds)} · ${fmtPace(r.paceMinKm)}/km'
-                  '${r.avgHr != null ? ' · ${r.avgHr} bpm' : ''}',
-                  r.km.toStringAsFixed(2),
-                  pr: r.km == longest && runs.length > 1,
+                GestureDetector(
+                  onTap: () => _go(context, RiepilogoPage(run: r)),
+                  child: _run(
+                    fmtShort(r.at),
+                    '${fmtDur(r.seconds)} · ${fmtPace(r.paceMinKm)}/km'
+                    '${r.avgHr != null ? ' · ${r.avgHr} bpm' : ''}',
+                    r.km.toStringAsFixed(2),
+                    pr: r.km == longest && runs.length > 1,
+                  ),
                 ),
               const SizedBox(height: 14),
               _tabs(context, 'Storico'),
@@ -479,220 +485,226 @@ class _TotaliPageState extends State<TotaliPage> {
 }
 
 // -------------------------------------------------------------- IN CORSO
-class InCorsoPage extends StatelessWidget {
+class InCorsoPage extends StatefulWidget {
   const InCorsoPage({super.key});
-  Widget _round(IconData i) => Container(
-    width: 54,
-    height: 54,
-    decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-    child: Icon(i, size: 20),
-  );
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: PhonePage(
-      title: 'CORSA · IN CORSO',
-      right: '● GPS',
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 30),
-          Center(
-            child: Orb(
-              size: 240,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('00:32:14', style: ndot(40)),
-                  label('TEMPO', color: C.ink, ls: 1.5),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 22),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: '6.02', style: ndot(84)),
-                TextSpan(text: ' km', style: ndot(26)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          label('LUNEDÌ 9 NOVEMBRE · OnePlus Watch 3', size: 12, ls: 1.4),
-          const SizedBox(height: 18),
-          const StatRow([
-            ('Ritmo', '5\'21"/km'),
-            ('FC', '158 bpm'),
-            ('Cadenza', '178 ppm'),
-          ], valueSize: 19),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              for (var i = 0; i < 5; i++) ...[
-                Expanded(
-                  child: Container(
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: i == 2 ? C.accent : C.line,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-                if (i < 4) const SizedBox(width: 4),
-              ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('ZONA 3 · RESISTENZA', style: outfit(11, color: C.mute)),
-              Text('139–160 bpm', style: outfit(11, color: C.mute)),
-            ],
-          ),
-          const Spacer(),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _go(context, const RiepilogoPage()),
-                  child: Container(
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: C.dark,
-                      borderRadius: BorderRadius.circular(27),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('Pausa', style: outfit(15, color: Colors.white)),
-                        const SizedBox(width: 12),
-                        const Icon(Icons.pause, size: 18, color: Colors.white),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              _round(Icons.flag_outlined),
-              const SizedBox(width: 10),
-              _round(Icons.lock_outline),
-            ],
-          ),
-        ],
-      ),
+  State<InCorsoPage> createState() => _InCorsoPageState();
+}
+
+class _InCorsoPageState extends State<InCorsoPage> {
+  final tracker = RunTracker();
+  final DateTime startedAt = DateTime.now();
+  Timer? _tick;
+  bool paused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    tracker.start();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    tracker.stop();
+    tracker.dispose();
+    super.dispose();
+  }
+
+  void _finish() {
+    tracker.stop();
+    final run = RunEntry(
+      startedAt,
+      double.parse(tracker.km.toStringAsFixed(2)),
+      tracker.elapsed.inSeconds,
+      null,
+      'GPS telefono',
+    );
+    final saved = tracker.km >= 0.05 && store.addRun(run);
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => RiepilogoPage(run: saved ? run : null)),
+    );
+  }
+
+  Widget _round(IconData i, {VoidCallback? onTap}) => GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 54,
+      height: 54,
+      decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
+      child: Icon(i, size: 20),
     ),
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final e = tracker.elapsed;
+    final clock =
+        '${e.inHours.toString().padLeft(2, '0')}:'
+        '${(e.inMinutes % 60).toString().padLeft(2, '0')}:'
+        '${(e.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Scaffold(
+      body: ListenableBuilder(
+        listenable: tracker,
+        builder: (context, _) => PhonePage(
+          title: 'CORSA · IN CORSO',
+          right: tracker.error != null
+              ? '○ ${tracker.error!.toUpperCase()}'
+              : (paused ? '‖ PAUSA' : '● GPS'),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 30),
+              Center(
+                child: Orb(
+                  size: 240,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(clock, style: ndot(40)),
+                      label('TEMPO', color: C.ink, ls: 1.5),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 22),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: tracker.km.toStringAsFixed(2),
+                      style: ndot(84),
+                    ),
+                    TextSpan(text: ' km', style: ndot(26)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              label('GPS DEL TELEFONO', size: 12, ls: 1.4),
+              const SizedBox(height: 18),
+              StatRow([
+                ('Ritmo', '${tracker.paceText}/km'),
+                ('Punti GPS', '${tracker.track.length}'),
+              ], valueSize: 19),
+              const SizedBox(height: 10),
+              Text(
+                'Il battito arriva dopo, dall\'orologio, se la corsa è registrata anche lì.',
+                style: outfit(11, color: C.mute),
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() => paused = !paused);
+                        paused ? tracker.pause() : tracker.resume();
+                      },
+                      child: Container(
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: C.dark,
+                          borderRadius: BorderRadius.circular(27),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              paused ? 'Riprendi' : 'Pausa',
+                              style: outfit(15, color: Colors.white),
+                            ),
+                            const SizedBox(width: 12),
+                            Icon(
+                              paused ? Icons.play_arrow : Icons.pause,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _round(Icons.flag_outlined, onTap: _finish),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // -------------------------------------------------------------- RIEPILOGO
 class RiepilogoPage extends StatelessWidget {
-  const RiepilogoPage({super.key});
-  static const _zones = [
-    ('Riscaldamento', 0.02, '0%'),
-    ('Brucia grassi', 0.15, '8%'),
-    ('Resistenza', 0.5, '27%'),
-    ('Anaerobico', 1.0, '54%'),
-    ('Soglia', 0.2, '11%'),
-  ];
+  final RunEntry? run;
+  const RiepilogoPage({super.key, this.run});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: PhonePage(
-      title: 'RIEPILOGO',
-      right: 'CORSA OUTDOOR',
-      action: Row(
-        children: [
-          const Expanded(
-            child: _Wide('Condividi attività', Icons.share_outlined),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            width: 54,
-            height: 54,
-            decoration: const BoxDecoration(
-              color: C.chip,
-              shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final r = run ?? (store.runs.isEmpty ? null : store.runs.first);
+    return Scaffold(
+      body: PhonePage(
+        title: 'RIEPILOGO',
+        right: 'CORSA OUTDOOR',
+        action: Row(
+          children: [
+            const Expanded(
+              child: _Wide('Condividi attività', Icons.share_outlined),
             ),
-            child: const Icon(Icons.download, size: 20),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          const SizedBox(height: 16),
-          const Center(child: Orb(size: 200)),
-          const SizedBox(height: 12),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: '11.02', style: ndot(76)),
-                TextSpan(text: ' km', style: ndot(26)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          label(
-            'MARTEDÌ 3 NOVEMBRE · 06:39 · OnePlus Watch 3',
-            size: 12,
-            ls: 1.4,
-          ),
-          const SizedBox(height: 14),
-          const StatRow([
-            ('Durata', '59:40'),
-            ('Ritmo', '5\'24"'),
-            ('FC media', '160'),
-            ('Kcal', '829'),
-          ], valueSize: 17),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              label('RITMO PER KM', ls: 1.5),
-              label('MEDIA 5\'24"', ls: 1.5),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Bars(
-            [.33, .64, .57, .78, .74, .88, .96, .88, 1, .82],
-            ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
-            highlight: 8,
-            height: 90,
-          ),
-          const SizedBox(height: 14),
-          label('ZONE DI FREQUENZA CARDIACA', ls: 1.5),
-          const SizedBox(height: 8),
-          for (final (n, f, p) in _zones)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 7),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 108,
-                    child: Text(n, style: outfit(12, color: C.mute)),
-                  ),
-                  Expanded(
-                    child: Bar(
-                      f,
-                      height: 4,
-                      color: f == 1.0 ? C.accent : C.accent2,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 34,
-                    child: Text(
-                      p,
-                      textAlign: TextAlign.right,
-                      style: outfit(12),
-                    ),
-                  ),
-                ],
+            const SizedBox(width: 10),
+            Container(
+              width: 54,
+              height: 54,
+              decoration: const BoxDecoration(
+                color: C.chip,
+                shape: BoxShape.circle,
               ),
+              child: const Icon(Icons.download, size: 20),
             ),
-        ],
+          ],
+        ),
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            const SizedBox(height: 16),
+            const Center(child: Orb(size: 200)),
+            const SizedBox(height: 12),
+            if (r == null)
+              Text(
+                'Corsa troppo breve per essere salvata.',
+                style: outfit(15, color: C.mute),
+              )
+            else ...[
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: r.km.toStringAsFixed(2), style: ndot(76)),
+                    TextSpan(text: ' km', style: ndot(26)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              label(
+                '${fmtWhen(r.at).toUpperCase()} · ${r.source}',
+                size: 12,
+                ls: 1.4,
+              ),
+              const SizedBox(height: 14),
+              StatRow([
+                ('Durata', fmtDur(r.seconds)),
+                ('Ritmo', fmtPace(r.paceMinKm)),
+                ('FC media', r.avgHr?.toString() ?? '—'),
+              ], valueSize: 17),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Wide extends StatelessWidget {

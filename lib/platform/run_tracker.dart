@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -28,6 +30,16 @@ class RunTracker extends ChangeNotifier {
   }
 
   Future<bool> start() async {
+    try {
+      return await _start();
+    } catch (e) {
+      error = 'GPS non disponibile';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> _start() async {
     error = null;
     if (!await Geolocator.isLocationServiceEnabled()) {
       error = 'GPS spento';
@@ -47,30 +59,39 @@ class RunTracker extends ChangeNotifier {
     meters = 0;
     track.clear();
     _last = null;
+    final LocationSettings settings = (!kIsWeb && Platform.isAndroid)
+        ? AndroidSettings(
+            accuracy: LocationAccuracy.best,
+            distanceFilter: 5,
+            // Servizio in primo piano: continua a tracciare a schermo spento.
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: 'App Salute',
+              notificationText: 'Corsa in registrazione',
+              enableWakeLock: true,
+            ),
+          )
+        : const LocationSettings(
+            accuracy: LocationAccuracy.best,
+            distanceFilter: 5,
+          );
     _sw
       ..reset()
       ..start();
-    _sub =
-        Geolocator.getPositionStream(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.best,
-            distanceFilter: 5,
-          ),
-        ).listen((p) {
-          if (p.accuracy > 30) return; // scarta i punti imprecisi
-          final l = _last;
-          if (l != null) {
-            meters += Geolocator.distanceBetween(
-              l.latitude,
-              l.longitude,
-              p.latitude,
-              p.longitude,
-            );
-          }
-          _last = p;
-          track.add(p);
-          notifyListeners();
-        });
+    _sub = Geolocator.getPositionStream(locationSettings: settings).listen((p) {
+      if (p.accuracy > 30) return; // scarta i punti imprecisi
+      final l = _last;
+      if (l != null) {
+        meters += Geolocator.distanceBetween(
+          l.latitude,
+          l.longitude,
+          p.latitude,
+          p.longitude,
+        );
+      }
+      _last = p;
+      track.add(p);
+      notifyListeners();
+    });
     notifyListeners();
     return true;
   }
@@ -82,6 +103,7 @@ class RunTracker extends ChangeNotifier {
   }
 
   void resume() {
+    _last = null; // non contare la distanza percorsa in pausa
     _sw.start();
     _sub?.resume();
     notifyListeners();

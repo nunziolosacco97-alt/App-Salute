@@ -124,6 +124,7 @@ void main() {
     ('Riepilogo settimana', const RiepilogoSettimanaPage()),
     ('Riepilogo mese', const RiepilogoMesePage()),
     ('Storico corse', const StoricoPage()),
+    ('Riepilogo corsa', const RiepilogoPage()),
     ('Obiettivi', const ObiettiviPage()),
     ('Nuovo obiettivo', const NuovoObiettivoPage()),
     ('Dettaglio obiettivo', const ObiettivoDettaglioPage(goalId: 'g2')),

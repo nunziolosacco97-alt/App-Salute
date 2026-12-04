@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'corsa.dart';
+import 'cibo.dart';
 
 /// Linea con punti, normalizzata sui valori (0 = basso, 1 = alto).
 class Spark extends StatelessWidget {
@@ -145,7 +146,9 @@ class CiboPage extends StatelessWidget {
         Text(name, style: outfit(9, color: C.mute, ls: .6)),
         Text(of, style: outfit(10, color: C.mute)),
       ]);
-  Widget _meal(String n, int kcal, int goal, Color col) => Container(
+  Widget _meal(BuildContext context, String n, int kcal, int goal, Color col) => GestureDetector(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CercaAlimentoPage())),
+      child: Container(
         height: 62,
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.only(left: 22, right: 11),
@@ -173,7 +176,7 @@ class CiboPage extends StatelessWidget {
               decoration: const BoxDecoration(color: C.dark, shape: BoxShape.circle),
               child: const Icon(Icons.add, size: 16, color: Colors.white)),
         ]),
-      );
+      ));
   @override
   Widget build(BuildContext context) => PhonePage(
         title: 'CIBO',
@@ -205,14 +208,16 @@ class CiboPage extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (final (i, t) in [
-              (Icons.bar_chart, 'Analisi'),
-              (Icons.trending_up, 'Andamento'),
-              (Icons.schedule, 'Digiuno'),
-              (Icons.shopping_cart_outlined, 'Spesa'),
-              (Icons.auto_awesome, 'AI'),
+            for (final (i, t, pg) in <(IconData, String, Widget?)>[
+              (Icons.bar_chart, 'Analisi', const AnalisiGiornoPage()),
+              (Icons.trending_up, 'Andamento', const AndamentoCiboPage()),
+              (Icons.schedule, 'Digiuno', null),
+              (Icons.shopping_cart_outlined, 'Spesa', const NotifichePage()),
+              (Icons.auto_awesome, 'AI', const ScannerPage()),
             ])
-              Container(
+              GestureDetector(
+                onTap: pg == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => pg)),
+                child: Container(
                 width: 60,
                 height: 60,
                 decoration: BoxDecoration(
@@ -222,13 +227,13 @@ class CiboPage extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(t, style: outfit(9)),
                 ]),
-              ),
+              )),
           ]),
           const SizedBox(height: 14),
-          _meal('Colazione', 342, 450, const Color(0xFFE8C19A)),
-          _meal('Pranzo', 570, 630, const Color(0xFFE5A29B)),
-          _meal('Cena', 0, 540, const Color(0xFF9FCFB4)),
-          _meal('Merenda', 60, 180, const Color(0xFF9FCFB4)),
+          _meal(context, 'Colazione', 342, 450, const Color(0xFFE8C19A)),
+          _meal(context, 'Pranzo', 570, 630, const Color(0xFFE5A29B)),
+          _meal(context, 'Cena', 0, 540, const Color(0xFF9FCFB4)),
+          _meal(context, 'Merenda', 60, 180, const Color(0xFF9FCFB4)),
         ]),
       );
 }

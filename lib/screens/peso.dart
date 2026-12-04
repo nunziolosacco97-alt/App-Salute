@@ -53,7 +53,11 @@ Widget _pillRow(
   ),
 );
 
-Widget _segmented(List<String> items, int active) => Container(
+Widget _segmented(
+  List<String> items,
+  int active, {
+  void Function(int)? onTap,
+}) => Container(
   margin: const EdgeInsets.only(top: 8),
   padding: const EdgeInsets.all(4),
   decoration: BoxDecoration(
@@ -64,16 +68,20 @@ Widget _segmented(List<String> items, int active) => Container(
     children: [
       for (final (i, t) in items.indexed)
         Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: i == active ? C.dark : null,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Text(
-              t,
-              style: outfit(13, color: i == active ? Colors.white : C.ink),
+          child: GestureDetector(
+            onTap: onTap == null ? null : () => onTap(i),
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: i == active ? C.dark : null,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Text(
+                t,
+                style: outfit(13, color: i == active ? Colors.white : C.ink),
+              ),
             ),
           ),
         ),
@@ -113,67 +121,110 @@ SubPage _page(
 );
 
 // ------------------------------------------------------------ IMC
+(String, Color, Color) _bmiClass(double b) {
+  if (b < 18.5) return ('Sottopeso', _blue, const Color(0xFFE8F0FC));
+  if (b < 25) return ('Peso forma', _green, const Color(0xFFE6F5EC));
+  if (b < 30) return ('Sovrappeso', _orange, const Color(0xFFFFF1E0));
+  final cls = b < 35 ? 'I' : (b < 40 ? 'II' : 'III');
+  return ('Obeso · classe $cls', C.bad, C.badBg);
+}
+
 class ImcPage extends StatelessWidget {
   const ImcPage({super.key});
   @override
-  Widget build(BuildContext context) => _page('IMC', dockLabel: 'Altezza', [
-    subTitle('Il tuo\nIMC', size: 40, top: 18),
-    const SizedBox(height: 14),
-    Row(
-      children: [
-        Text('32.3', style: ndot(76, ls: 3)),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 7,
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: store, builder: (context, _) => _inner());
+
+  Widget _inner() {
+    final h = store.heightCm / 100;
+    final bmi = store.bmi;
+    final (name, col, bg) = _bmiClass(bmi);
+    final kgAt = (double b) => (b * h * h).toStringAsFixed(1);
+    final idealBmi = store.idealKg / (h * h);
+    final band = bmi < 18.5 ? 0 : (bmi < 25 ? 1 : (bmi < 30 ? 2 : 3));
+    return _page('IMC', dockLabel: 'Altezza', [
+      subTitle('Il tuo\nIMC', size: 40, top: 18),
+      const SizedBox(height: 14),
+      Row(
+        children: [
+          Text(bmi.toStringAsFixed(1), style: ndot(76, ls: 3)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: col),
+                  ),
+                  child: Text(name, style: outfit(13, color: col)),
                 ),
-                decoration: BoxDecoration(
-                  color: C.badBg,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: C.bad),
+                const SizedBox(height: 6),
+                Text(
+                  'kg/m² · ${store.weightNow.toStringAsFixed(1)} kg a ${store.heightCm} cm',
+                  style: outfit(11, color: C.mute),
                 ),
-                child: Text(
-                  'Obeso · classe I',
-                  style: outfit(13, color: C.bad),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'kg/m² · 110.5 kg a 185 cm',
-                style: outfit(11, color: C.mute),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-    const SizedBox(height: 26),
-    const SizedBox(height: 64, child: _BmiScale()),
-    _lbl('FASCE · A 185 CM', top: 6),
-    _pillRow(_blue, 'Sottopeso', '< 18.5', '< 63.3 kg'),
-    _pillRow(_green, 'Peso forma', '18.5 – 24.9', '63.3 – 85.2 kg'),
-    _pillRow(_orange, 'Sovrappeso', '25 – 29.9', '85.6 – 102.3 kg'),
-    _pillRow(C.bad, 'Obeso', '≥ 30', '≥ 102.7 kg', on: true),
-    const SizedBox(height: 14),
-    const StatRow(
-      [('Altezza cm', '185'), ('Peso kg', '110.5'), ('IMC ideale', '24.8')],
-      dotValue: true,
-      valueSize: 24,
-    ),
-  ]);
+        ],
+      ),
+      const SizedBox(height: 26),
+      SizedBox(
+        height: 64,
+        child: _BmiScale(bmi: bmi, ideal: idealBmi),
+      ),
+      _lbl('FASCE · A ${store.heightCm} CM', top: 6),
+      _pillRow(
+        _blue,
+        'Sottopeso',
+        '< 18.5',
+        '< ${kgAt(18.5)} kg',
+        on: band == 0,
+      ),
+      _pillRow(
+        _green,
+        'Peso forma',
+        '18.5 – 24.9',
+        '${kgAt(18.5)} – ${kgAt(24.9)} kg',
+        on: band == 1,
+      ),
+      _pillRow(
+        _orange,
+        'Sovrappeso',
+        '25 – 29.9',
+        '${kgAt(25)} – ${kgAt(29.9)} kg',
+        on: band == 2,
+      ),
+      _pillRow(C.bad, 'Obeso', '≥ 30', '≥ ${kgAt(30)} kg', on: band == 3),
+      const SizedBox(height: 14),
+      StatRow(
+        [
+          ('Altezza cm', '${store.heightCm}'),
+          ('Peso kg', store.weightNow.toStringAsFixed(1)),
+          ('IMC ideale', idealBmi.toStringAsFixed(1)),
+        ],
+        dotValue: true,
+        valueSize: 24,
+      ),
+    ]);
+  }
 }
 
 class _BmiScale extends StatelessWidget {
-  const _BmiScale();
+  final double bmi, ideal;
+  const _BmiScale({required this.bmi, required this.ideal});
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, c) {
       final w = c.maxWidth;
+      double pos(double b) => ((b - 15) / 25).clamp(.03, .97);
       Widget at(double f, Widget child, {double top = 0}) => Positioned(
         left: w * f - 30,
         top: top,
@@ -207,17 +258,30 @@ class _BmiScale extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: w * .692 - 1,
+            left: w * pos(bmi) - 1,
             top: 14,
             child: Container(width: 2, height: 28, color: C.ink),
           ),
-          at(.692, Text('oggi 32.3', style: outfit(11))),
           Positioned(
-            left: w * .392 - 1,
+            top: 0,
+            left: bmi >= ideal ? w * pos(bmi) + 4 : null,
+            right: bmi >= ideal ? null : w - w * pos(bmi) + 4,
+            child: Text('oggi ${bmi.toStringAsFixed(1)}', style: outfit(11)),
+          ),
+          Positioned(
+            left: w * pos(ideal) - 1,
             top: 14,
             child: Container(width: 2, height: 28, color: _green),
           ),
-          at(.392, Text('ideale 24.8', style: outfit(11, color: _green))),
+          Positioned(
+            top: 0,
+            left: bmi >= ideal ? null : w * pos(ideal) + 4,
+            right: bmi >= ideal ? w - w * pos(ideal) + 4 : null,
+            child: Text(
+              'ideale ${ideal.toStringAsFixed(1)}',
+              style: outfit(11, color: _green),
+            ),
+          ),
           at(.14, Text('18.5', style: outfit(10, color: C.mute)), top: 42),
           at(.40, Text('25', style: outfit(10, color: C.mute)), top: 42),
           at(.60, Text('30', style: outfit(10, color: C.mute)), top: 42),
@@ -526,50 +590,97 @@ class _AgeScale extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ ANDAMENTO
-class AndamentoPesoPage extends StatelessWidget {
+class AndamentoPesoPage extends StatefulWidget {
   const AndamentoPesoPage({super.key});
   @override
-  Widget build(BuildContext context) => _page(
-    'ANDAMENTO',
-    dockLabel: 'Registra peso',
-    bottom: null,
-    [
+  State<AndamentoPesoPage> createState() => _AndamentoPesoState();
+}
+
+class _AndamentoPesoState extends State<AndamentoPesoPage> {
+  int range = 1; // 0 = 1 mese, 1 = 3 mesi, 2 = anno
+  static const _days = [30, 90, 365];
+
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: store, builder: (context, _) => _inner());
+
+  Widget _inner() {
+    final now = DateTime.now();
+    final from = now.subtract(Duration(days: _days[range]));
+    final pts = store.weights.where((w) => !w.at.isBefore(from)).toList();
+    final cur = store.weightNow;
+    final change = pts.length < 2 ? 0.0 : pts.last.kg - pts.first.kg;
+    final weeks = _days[range] / 7;
+    final perWeek = pts.length < 2 ? 0.0 : change / weeks;
+    String sgn(double v) => (v > 0 ? '+' : '') + v.toStringAsFixed(1);
+    return _page('ANDAMENTO', dockLabel: 'Registra peso', bottom: null, [
       subTitle('Il tuo\npercorso', size: 40, top: 18),
-      _segmented(['1 mese', '3 mesi', 'Anno'], 1),
+      _segmented(
+        const ['1 mese', '3 mesi', 'Anno'],
+        range,
+        onTap: (i) => setState(() => range = i),
+      ),
       const SizedBox(height: 14),
       Glass(
         child: Column(
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: Text('110.5 kg · oggi', style: outfit(11, color: C.mute)),
+              child: Text(
+                '${cur.toStringAsFixed(1)} kg · oggi',
+                style: outfit(11, color: C.mute),
+              ),
             ),
             const SizedBox(height: 10),
-            const SizedBox(
+            SizedBox(
               height: 150,
               width: double.infinity,
-              child: CustomPaint(painter: _PathLine()),
+              child: pts.length < 2
+                  ? Center(
+                      child: Text(
+                        'Servono almeno due pesate nel periodo',
+                        style: outfit(12, color: C.mute),
+                      ),
+                    )
+                  : CustomPaint(painter: _PathLine(pts, from, now)),
             ),
             const SizedBox(height: 6),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final t in ['7 set', '5 ott', '19 ott', '9 nov'])
-                  Text(t, style: outfit(11, color: C.mute)),
+                for (final f in [0.0, 1 / 3, 2 / 3, 1.0])
+                  Text(
+                    fmtShort(
+                      from.add(
+                        Duration(
+                          seconds: (now.difference(from).inSeconds * f).round(),
+                        ),
+                      ),
+                    ),
+                    style: outfit(11, color: C.mute),
+                  ),
               ],
             ),
           ],
         ),
       ),
       const SizedBox(height: 14),
-      const StatRow(
-        [('Attuale', '110.5'), ('Ideale', '85.0'), ('Mancano', '25.5')],
+      StatRow(
+        [
+          ('Attuale', cur.toStringAsFixed(1)),
+          ('Ideale', store.idealKg.toStringAsFixed(1)),
+          ('Mancano', store.toIdeal.toStringAsFixed(1)),
+        ],
         dotValue: true,
         valueSize: 24,
       ),
       const SizedBox(height: 10),
-      const StatRow(
-        [('Ultimi 3 mesi', '-1.9'), ('Media sett.', '-0.2'), ('Pesate', '31')],
+      StatRow(
+        [
+          ('Nel periodo', sgn(change)),
+          ('Media sett.', sgn(perWeek)),
+          ('Pesate', '${pts.length}'),
+        ],
         dotValue: true,
         valueSize: 24,
       ),
@@ -587,28 +698,31 @@ class AndamentoPesoPage extends StatelessWidget {
           style: outfit(12, color: C.mute, h: 1.45),
         ),
       ),
-    ],
-  );
+    ]);
+  }
 }
 
 class _PathLine extends CustomPainter {
-  const _PathLine();
+  final List<WeightEntry> pts;
+  final DateTime from, to;
+  const _PathLine(this.pts, this.from, this.to);
   @override
   void paint(Canvas c, Size s) {
-    final k = s.width / 298;
-    const pts = [
-      (8.0, 15.1),
-      (48.3, 16.9),
-      (88.6, 18.3),
-      (128.9, 20.5),
-      (169.1, 21.4),
-      (209.4, 22.3),
-      (249.7, 23.2),
-      (290.0, 23.6),
-    ];
-    final path = Path()..moveTo(pts[0].$1 * k, pts[0].$2);
+    final kgs = pts.map((p) => p.kg);
+    var lo = kgs.reduce((a, b) => a < b ? a : b);
+    var hi = kgs.reduce((a, b) => a > b ? a : b);
+    if (hi - lo < 0.5) {
+      lo -= .25;
+      hi += .25;
+    }
+    final span = to.difference(from).inSeconds.toDouble();
+    Offset at(WeightEntry p) => Offset(
+      8 + (s.width - 16) * (p.at.difference(from).inSeconds / span),
+      12 + (s.height - 24) * (1 - (p.kg - lo) / (hi - lo)),
+    );
+    final path = Path()..moveTo(at(pts.first).dx, at(pts.first).dy);
     for (final p in pts.skip(1)) {
-      path.lineTo(p.$1 * k, p.$2);
+      path.lineTo(at(p).dx, at(p).dy);
     }
     c.drawPath(
       path,
@@ -620,13 +734,14 @@ class _PathLine extends CustomPainter {
     );
     for (final (i, p) in pts.indexed) {
       final last = i == pts.length - 1;
+      final o = at(p);
       c.drawCircle(
-        Offset(p.$1 * k, p.$2),
+        o,
         last ? 4.5 : 2.8,
         Paint()..color = last ? C.accent : Colors.white,
       );
       c.drawCircle(
-        Offset(p.$1 * k, p.$2),
+        o,
         last ? 4.5 : 2.8,
         Paint()
           ..color = C.accent
@@ -637,10 +752,9 @@ class _PathLine extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter o) => false;
+  bool shouldRepaint(covariant _PathLine o) => o.pts != pts;
 }
 
-// ------------------------------------------------------------ NUOVA MISURAZIONE
 class NuovaMisurazionePage extends StatefulWidget {
   const NuovaMisurazionePage({super.key});
   @override

@@ -314,7 +314,7 @@ class CiboPage extends StatelessWidget {
   );
   Widget _inner(BuildContext context) => PhonePage(
     title: 'CIBO',
-    right: 'LUN 9 NOV',
+    right: fmtHeader(DateTime.now()),
     dock: Section.cibo,
     body: ListView(
       padding: EdgeInsets.zero,
@@ -434,47 +434,71 @@ class CiboPage extends StatelessWidget {
 class MovimentoPage extends StatelessWidget {
   const MovimentoPage({super.key});
   @override
-  Widget build(BuildContext context) => PhonePage(
-    title: 'MOVIMENTO',
-    right: 'LUN 9 NOV',
-    dock: Section.movimento,
-    dockLabel: 'Storico',
-    body: ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        const SizedBox(height: 14),
-        const Center(child: Orb(size: 190)),
-        const SizedBox(height: 40),
-        Text('7.842', style: ndot(68, ls: 2.7)),
-        const SizedBox(height: 4),
-        label('PASSI · OBIETTIVO 10.000 · MANCANO 2.158', size: 12, ls: 1.4),
-        const SizedBox(height: 12),
-        const Bar(.78),
-        const SizedBox(height: 14),
-        const StatRow([
-          ('Distanza', '5.9 km'),
-          ('Attivi', '74 min'),
-          ('Kcal', '312'),
-        ]),
-        const SizedBox(height: 14),
-        label('QUESTA SETTIMANA · OBIETTIVO 10.000', ls: 1.5),
-        const SizedBox(height: 8),
-        const Bars(
-          [.744, .795, .577, .769, .859, .564, .551],
-          ['L', 'M', 'M', 'G', 'V', 'S', 'D'],
-          colors: [
-            C.accent,
-            C.accent,
-            C.accent3,
-            C.accent,
-            C.accent,
-            C.accent3,
-            C.accent2,
-          ],
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
   );
+  Widget _inner(BuildContext context) {
+    final today = DateTime.now();
+    final n = store.stepsOn(today);
+    final goal = store.stepsGoal;
+    final left = (goal - n).clamp(0, goal);
+    final week = store.weekOf(today);
+    final vals = [
+      for (final d in week) (store.stepsOn(d) / goal).clamp(0.0, 1.0),
+    ];
+    final todayIdx = today.weekday - 1;
+    return PhonePage(
+      title: 'MOVIMENTO',
+      right: fmtHeader(today),
+      dock: Section.movimento,
+      dockLabel: 'Storico',
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const SizedBox(height: 14),
+          const Center(child: Orb(size: 190)),
+          const SizedBox(height: 40),
+          Text(fmtInt(n), style: ndot(68, ls: 2.7)),
+          const SizedBox(height: 4),
+          label(
+            left == 0
+                ? 'PASSI · OBIETTIVO ${fmtInt(goal)} · RAGGIUNTO'
+                : 'PASSI · OBIETTIVO ${fmtInt(goal)} · MANCANO ${fmtInt(left)}',
+            size: 12,
+            ls: 1.4,
+          ),
+          const SizedBox(height: 12),
+          Bar((n / goal).clamp(0.0, 1.0)),
+          const SizedBox(height: 14),
+          StatRow([
+            ('Distanza', '${store.kmFromSteps(n).toStringAsFixed(1)} km'),
+            ('Corsa oggi', '${store.runKmOn(today).toStringAsFixed(1)} km'),
+            ('Kcal', '${store.kcalFromSteps(n)}'),
+          ]),
+          const SizedBox(height: 4),
+          Text(
+            'Distanza e kcal sono stime dai passi.',
+            style: outfit(11, color: C.mute),
+          ),
+          const SizedBox(height: 14),
+          label('QUESTA SETTIMANA · OBIETTIVO ${fmtInt(goal)}', ls: 1.5),
+          const SizedBox(height: 8),
+          Bars(
+            vals,
+            const ['L', 'M', 'M', 'G', 'V', 'S', 'D'],
+            highlight: todayIdx,
+            colors: [
+              for (var i = 0; i < 7; i++)
+                i == todayIdx
+                    ? C.accent2
+                    : (store.stepsGoalMet(week[i]) ? C.accent : C.accent3),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ----------------------------------------------------------------- PESO
@@ -510,7 +534,7 @@ class PesoPage extends StatelessWidget {
   );
   Widget _inner(BuildContext context) => PhonePage(
     title: 'PESO',
-    right: 'LUN 9',
+    right: fmtHeader(DateTime.now()),
     dock: Section.peso,
     dockLabel: 'Storico',
     onDockActive: () => Navigator.push(
@@ -631,7 +655,7 @@ class BenesserePage extends StatelessWidget {
       color: ok ? C.accent : C.bad,
     ),
   );
-  Widget _line(String t, String sub, String v) => Container(
+  Widget _line(String t, String sub, String v, {bool ok = true}) => Container(
     padding: const EdgeInsets.symmetric(vertical: 12),
     decoration: const BoxDecoration(
       border: Border(bottom: BorderSide(color: C.line)),
@@ -649,14 +673,26 @@ class BenesserePage extends StatelessWidget {
         ),
         Text(v, style: outfit(14)),
         const SizedBox(width: 10),
-        _check(),
+        _check(ok: ok),
       ],
     ),
   );
+  String _dietText() {
+    final d = DateTime.now();
+    final st = store.dietState(d);
+    if (st == null) return 'niente registrato';
+    final t = ['tetto ok', 'cheat day', 'oltre il tetto'][st];
+    return store.hasNova4(d) ? '$t · NOVA 4' : t;
+  }
+
   @override
-  Widget build(BuildContext context) => PhonePage(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
+  );
+  Widget _inner(BuildContext context) => PhonePage(
     title: 'BENESSERE · OGGI',
-    right: 'LUN 9 NOV',
+    right: fmtHeader(DateTime.now()),
     dock: Section.benessere,
     dockLabel: 'Registra giornata',
     onDockActive: () => Navigator.of(context)
@@ -669,19 +705,37 @@ class BenesserePage extends StatelessWidget {
           'Giornata\nin sintesi',
           style: outfit(44, w: FontWeight.w300, ls: -.4, h: 1.1),
         ),
-        _line('Dieta', 'dal Cibo', 'tetto ok · NOVA 4: 0'),
-        _line('Corsa', 'da Sport', '6.02 km'),
-        _line('Passi', 'obiettivo 10.000 · da Movimento', '10.962'),
+        _line(
+          'Dieta',
+          'dal Cibo',
+          _dietText(),
+          ok:
+              store.dietState(DateTime.now()) != 2 &&
+              !store.hasNova4(DateTime.now()),
+        ),
+        _line(
+          'Corsa',
+          'da Sport',
+          store.runKmOn(DateTime.now()) > 0
+              ? '${store.runKmOn(DateTime.now()).toStringAsFixed(2)} km'
+              : 'nessuna',
+        ),
+        _line(
+          'Passi',
+          'obiettivo ${fmtInt(store.stepsGoal)} · da Movimento',
+          fmtInt(store.stepsOn(DateTime.now())),
+          ok: store.stepsGoalMet(DateTime.now()),
+        ),
         const SizedBox(height: 12),
-        const Bar(1),
+        Bar((store.stepsOn(DateTime.now()) / store.stepsGoal).clamp(0.0, 1.0)),
         const SizedBox(height: 18),
         label('PASSI DELLA SETTIMANA', ls: 1.5),
         const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            for (final ok in [true, true, false, true, true, false, true])
-              _check(ok: ok),
+            for (final d in store.weekOf(DateTime.now()))
+              _check(ok: store.stepsGoalMet(d)),
           ],
         ),
         const SizedBox(height: 4),
@@ -698,8 +752,18 @@ class BenesserePage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        const StatRow(
-          [('Dieta', '5/7'), ('Movimento', '5/7'), ('Passi', '5/7')],
+        StatRow(
+          [
+            ('Dieta', '${store.dietOkDays(DateTime.now())}/7'),
+            (
+              'Movimento',
+              '${store.weekOf(DateTime.now()).where((d) => store.runKmOn(d) > 0).length}/7',
+            ),
+            (
+              'Passi',
+              '${store.weekOf(DateTime.now()).where(store.stepsGoalMet).length}/7',
+            ),
+          ],
           dotValue: true,
           valueSize: 26,
         ),

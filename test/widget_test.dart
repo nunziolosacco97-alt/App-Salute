@@ -1,6 +1,8 @@
 import 'package:app_salute/main.dart';
 import 'package:app_salute/screens/benessere.dart';
 import 'package:app_salute/screens/corsa.dart';
+import 'package:app_salute/screens/home.dart';
+import 'package:app_salute/screens/peso.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:app_salute/data/store.dart';
@@ -124,6 +126,10 @@ void main() {
     ('Riepilogo settimana', const RiepilogoSettimanaPage()),
     ('Riepilogo mese', const RiepilogoMesePage()),
     ('Storico corse', const StoricoPage()),
+    ('Movimento', const MovimentoPage()),
+    ('Benessere oggi', const BenesserePage()),
+    ('IMC', const ImcPage()),
+    ('Andamento peso', const AndamentoPesoPage()),
     ('Riepilogo corsa', const RiepilogoPage()),
     ('Obiettivi', const ObiettiviPage()),
     ('Nuovo obiettivo', const NuovoObiettivoPage()),

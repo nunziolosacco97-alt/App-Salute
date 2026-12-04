@@ -211,6 +211,14 @@ class Store extends ChangeNotifier {
 
   int stepsOn(DateTime d) => steps[dayKey(d)] ?? 0;
 
+  /// Stime dai passi (passo ≈ 41,5% dell'altezza; ~0,0005 kcal per passo e per kg).
+  double kmFromSteps(int n) => n * heightCm * 0.415 / 100000;
+  int kcalFromSteps(int n) => (n * 0.0005 * weightNow).round();
+
+  double runKmOn(DateTime d) => runs
+      .where((r) => dayKey(r.at) == dayKey(d))
+      .fold(0.0, (a, r) => a + r.km);
+
   /// Lunedì–domenica della settimana di [d].
   List<DateTime> weekOf(DateTime d) {
     final mon = DateTime(
@@ -717,6 +725,8 @@ const _mon = [
   'dic',
 ];
 
+String fmtHeader(DateTime d) =>
+    '${_dow[d.weekday - 1]} ${d.day} ${_mon[d.month - 1]}'.toUpperCase();
 String fmtShort(DateTime d) => '${d.day} ${_mon[d.month - 1]}';
 String fmtWhen(DateTime d) =>
     '${_dow[d.weekday - 1]} ${d.day} ${_mon[d.month - 1]} · ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

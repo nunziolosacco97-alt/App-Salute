@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'corsa.dart';
 import 'cibo.dart';
+import 'peso.dart';
 
 /// Linea con punti, normalizzata sui valori (0 = basso, 1 = alto).
 class Spark extends StatelessWidget {
@@ -211,9 +212,9 @@ class CiboPage extends StatelessWidget {
             for (final (i, t, pg) in <(IconData, String, Widget?)>[
               (Icons.bar_chart, 'Analisi', const AnalisiGiornoPage()),
               (Icons.trending_up, 'Andamento', const AndamentoCiboPage()),
-              (Icons.schedule, 'Digiuno', null),
-              (Icons.shopping_cart_outlined, 'Spesa', const NotifichePage()),
-              (Icons.auto_awesome, 'AI', const ScannerPage()),
+              (Icons.schedule, 'Digiuno', const DigiunoPage()),
+              (Icons.shopping_cart_outlined, 'Spesa', const SpesaPage()),
+              (Icons.auto_awesome, 'AI', const CaricamentoPage(piatto: false)),
             ])
               GestureDetector(
                 onTap: pg == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => pg)),
@@ -285,6 +286,7 @@ class PesoPage extends StatelessWidget {
         right: 'LUN 9',
         dock: Section.peso,
         dockLabel: 'Storico',
+        onDockActive: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NuovaMisurazionePage())),
         body: ListView(padding: EdgeInsets.zero, children: [
           const SizedBox(height: 28),
           label('PESO ATTUALE', ls: 1.5),
@@ -294,7 +296,18 @@ class PesoPage extends StatelessWidget {
             TextSpan(text: ' kg', style: ndot(30)),
           ])),
           const SizedBox(height: 12),
-          const Wrap(spacing: 8, children: [Tag('Ideale 85.0 kg'), Tag('−25.5 kg dal peso ideale')]),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (t, pg) in <(String, Widget)>[
+              ('Ideale 85.0 kg', const PesoIdealePage()),
+              ('IMC 32.3', const ImcPage()),
+              ('Composizione', const ComposizionePage()),
+              ('Età del corpo', const EtaCorpoPage()),
+              ('Andamento', const AndamentoPesoPage()),
+            ])
+              GestureDetector(
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => pg)),
+                  child: Tag(t)),
+          ]),
           const SizedBox(height: 22),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             label('ULTIME 12 SETTIMANE', ls: 1.5),

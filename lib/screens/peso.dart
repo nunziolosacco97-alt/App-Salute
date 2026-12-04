@@ -1,0 +1,449 @@
+import 'package:flutter/material.dart';
+import '../theme.dart';
+import 'cibo.dart';
+
+const _green = Color(0xFF2F9E63);
+const _orange = Color(0xFFD9822B);
+const _blue = Color(0xFF5A8EE6);
+
+Widget _lbl(String t, {double top = 16}) =>
+    Padding(padding: EdgeInsets.only(top: top), child: label(t, ls: 1.5));
+
+/// Riga pillola: pallino, nome, valore a destra.
+Widget _pillRow(Color dot, String name, String mid, String end,
+        {bool on = false, double endW = 84, Color? endColor}) =>
+    Container(
+      height: 42,
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(left: 14, right: 16),
+      decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: on ? .75 : .55),
+          borderRadius: BorderRadius.circular(21),
+          border: Border.all(color: on ? dot : C.line, width: on ? 1.5 : 1)),
+      child: Row(children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(name, style: outfit(14))),
+        Text(mid, style: outfit(12, color: C.mute)),
+        SizedBox(
+            width: endW,
+            child: Text(end,
+                textAlign: TextAlign.right,
+                style: outfit(endColor == null ? 12 : 13, color: endColor ?? C.ink))),
+      ]),
+    );
+
+Widget _segmented(List<String> items, int active) => Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: C.chip, borderRadius: BorderRadius.circular(22)),
+      child: Row(children: [
+        for (final (i, t) in items.indexed)
+          Expanded(
+              child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: i == active ? C.dark : null, borderRadius: BorderRadius.circular(18)),
+                  child: Text(t, style: outfit(13, color: i == active ? Colors.white : C.ink)))),
+      ]),
+    );
+
+Widget _chip(String t, bool on, {double fs = 14}) => Container(
+    padding: EdgeInsets.symmetric(horizontal: 16, vertical: fs > 13 ? 9 : 8),
+    decoration: BoxDecoration(color: on ? C.dark : C.chip, borderRadius: BorderRadius.circular(20)),
+    child: Text(t, style: outfit(fs, color: on ? Colors.white : C.ink)));
+
+Widget _round(String t, {double s = 54, double fs = 26}) => Container(
+    width: s,
+    height: s,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
+    child: Text(t, style: outfit(fs, w: FontWeight.w300)));
+
+SubPage _page(String right, List<Widget> kids, {String? dockLabel, Widget? bottom}) =>
+    SubPage('PESO', right, kids, section: Section.peso, dockLabel: dockLabel, bottom: bottom);
+
+// ------------------------------------------------------------ IMC
+class ImcPage extends StatelessWidget {
+  const ImcPage({super.key});
+  @override
+  Widget build(BuildContext context) => _page('IMC', dockLabel: 'Altezza', [
+        subTitle('Il tuo\nIMC', size: 40, top: 18),
+        const SizedBox(height: 14),
+        Row(children: [
+          Text('32.3', style: ndot(76, ls: 3)),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                  color: C.badBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: C.bad)),
+              child: Text('Obeso · classe I', style: outfit(13, color: C.bad)),
+            ),
+            const SizedBox(height: 6),
+            Text('kg/m² · 110.5 kg a 185 cm', style: outfit(11, color: C.mute)),
+          ])),
+        ]),
+        const SizedBox(height: 26),
+        const SizedBox(height: 64, child: _BmiScale()),
+        _lbl('FASCE · A 185 CM', top: 6),
+        _pillRow(_blue, 'Sottopeso', '< 18.5', '< 63.3 kg'),
+        _pillRow(_green, 'Peso forma', '18.5 – 24.9', '63.3 – 85.2 kg'),
+        _pillRow(_orange, 'Sovrappeso', '25 – 29.9', '85.6 – 102.3 kg'),
+        _pillRow(C.bad, 'Obeso', '≥ 30', '≥ 102.7 kg', on: true),
+        const SizedBox(height: 14),
+        const StatRow([('Altezza cm', '185'), ('Peso kg', '110.5'), ('IMC ideale', '24.8')],
+            dotValue: true, valueSize: 24),
+      ]);
+}
+
+class _BmiScale extends StatelessWidget {
+  const _BmiScale();
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, c) {
+        final w = c.maxWidth;
+        Widget at(double f, Widget child, {double top = 0}) =>
+            Positioned(left: w * f - 30, top: top, width: 60, child: Center(child: child));
+        Widget seg(double f, Color col) => Expanded(
+            flex: (f * 100).round(),
+            child: Container(
+                height: 12,
+                margin: const EdgeInsets.only(right: 2),
+                decoration: BoxDecoration(
+                    color: col.withValues(alpha: .55), borderRadius: BorderRadius.circular(6))));
+        return Stack(children: [
+          Positioned(
+              top: 22,
+              left: 0,
+              right: 0,
+              child: Row(children: [
+                seg(.14, _blue),
+                seg(.26, _green),
+                seg(.20, _orange),
+                seg(.40, C.bad),
+              ])),
+          Positioned(left: w * .692 - 1, top: 14, child: Container(width: 2, height: 28, color: C.ink)),
+          at(.692, Text('oggi 32.3', style: outfit(11))),
+          Positioned(left: w * .392 - 1, top: 14, child: Container(width: 2, height: 28, color: _green)),
+          at(.392, Text('ideale 24.8', style: outfit(11, color: _green))),
+          at(.14, Text('18.5', style: outfit(10, color: C.mute)), top: 42),
+          at(.40, Text('25', style: outfit(10, color: C.mute)), top: 42),
+          at(.60, Text('30', style: outfit(10, color: C.mute)), top: 42),
+        ]);
+      });
+}
+
+// ------------------------------------------------------------ COMPOSIZIONE
+class ComposizionePage extends StatelessWidget {
+  const ComposizionePage({super.key});
+  Widget _cell(String n, String v, String u, double f, Color col, String st) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+            color: C.glass, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(n, style: outfit(11, color: C.mute)),
+          const SizedBox(height: 4),
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(v, style: ndot(28, ls: 1.1)),
+            const SizedBox(width: 5),
+            Text(u, style: outfit(12, color: C.mute)),
+          ]),
+          const SizedBox(height: 8),
+          Bar(f, height: 4, color: col.withValues(alpha: .8)),
+          const SizedBox(height: 6),
+          Text(st, style: outfit(11, color: col)),
+        ]),
+      );
+  @override
+  Widget build(BuildContext context) {
+    final cells = [
+      _cell('Grasso corporeo', '31.8', '%', .72, _orange, 'Alto'),
+      _cell('Grasso viscerale', '17', 'livello', .85, C.bad, 'Molto alto'),
+      _cell('Muscoli', '71.0', 'kg', .60, _green, 'Nella norma'),
+      _cell('Acqua', '51.2', '%', .55, _green, 'Nella norma'),
+      _cell('Ossa', '3.6', 'kg', .50, _green, 'Nella norma'),
+      _cell('Proteine', '16.4', '%', .58, _green, 'Nella norma'),
+      _cell('Metabolismo basale', '2.080', 'kcal', .64, _green, 'Buono'),
+      _cell('Età metabolica', '41', 'anni', .70, _orange, 'Alta'),
+    ];
+    return _page('COMPOSIZIONE', dockLabel: 'Composizione', [
+      subTitle('Composizione\ncorporea', size: 40, top: 18),
+      const SizedBox(height: 8),
+      Text('Mi Scale 2 · Lun 9 nov · 07:12 · 110.5 kg', style: outfit(12, color: C.mute)),
+      const SizedBox(height: 18),
+      for (var i = 0; i < cells.length; i += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: cells[i]),
+            const SizedBox(width: 10),
+            Expanded(child: cells[i + 1]),
+          ])),
+        ),
+      const SizedBox(height: 2),
+      Text('Valori stimati dalla bilancia tramite impedenza: servono come tendenza, non come misura medica.',
+          style: outfit(11, color: C.mute, h: 1.4)),
+    ]);
+  }
+}
+
+// ------------------------------------------------------------ ETÀ DEL CORPO
+class EtaCorpoPage extends StatelessWidget {
+  const EtaCorpoPage({super.key});
+  @override
+  Widget build(BuildContext context) => _page('ETÀ DEL CORPO', dockLabel: 'Età corpo', [
+        subTitle('Età\ndel corpo', size: 40, top: 18),
+        const SizedBox(height: 14),
+        Row(children: [
+          Text('41', style: ndot(76, ls: 3)),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3E6),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _orange)),
+              child: Text("+12 anni sull'età reale", style: outfit(13, color: _orange)),
+            ),
+            const SizedBox(height: 6),
+            Text('età reale 29 · stima Mi Scale 2', style: outfit(11, color: C.mute)),
+          ])),
+        ]),
+        const SizedBox(height: 24),
+        const SizedBox(height: 54, child: _AgeScale()),
+        _lbl('COSA PESA DI PIÙ', top: 10),
+        _pillRow(C.bad, 'Grasso viscerale', 'livello 17', '+7 anni', endW: 64, endColor: C.bad),
+        _pillRow(_orange, 'Grasso corporeo', '31.8 %', '+4 anni', endW: 64, endColor: _orange),
+        _pillRow(_green, 'Muscoli', '71.0 kg', '−1 anno', endW: 64, endColor: _green),
+        _pillRow(_green, 'Metabolismo basale', '2.080 kcal', '+2 anni', endW: 64, endColor: _green),
+        const SizedBox(height: 14),
+        Glass(
+            child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('ULTIME 12 SETTIMANE', style: outfit(11, color: C.mute)),
+            Text('−3 anni', style: outfit(11, color: _green)),
+          ]),
+          const SizedBox(height: 8),
+          const SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: CustomPaint(painter: _AgeLine())),
+          const SizedBox(height: 4),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('44 anni', style: outfit(11, color: C.mute)),
+            Text('a 85.0 kg stimata: 33', style: outfit(11, color: C.mute)),
+            Text('41 anni', style: outfit(11, color: C.mute)),
+          ]),
+        ])),
+      ]);
+}
+
+class _AgeLine extends CustomPainter {
+  const _AgeLine();
+  @override
+  void paint(Canvas c, Size s) {
+    final kx = s.width / 300, ky = s.height / 48;
+    final p = Path()
+      ..moveTo(2 * kx, 10 * ky)
+      ..cubicTo(40 * kx, 12 * ky, 60 * kx, 16 * ky, 100 * kx, 20 * ky)
+      ..cubicTo(140 * kx, 24 * ky, 170 * kx, 22 * ky, 210 * kx, 30 * ky)
+      ..cubicTo(250 * kx, 36 * ky, 270 * kx, 38 * ky, 298 * kx, 40 * ky);
+    c.drawPath(p, Paint()..color = C.accent..style = PaintingStyle.stroke..strokeWidth = 1.4);
+    c.drawCircle(Offset(2 * kx, 10 * ky), 2.6, Paint()..color = C.accent);
+    c.drawCircle(Offset(298 * kx, 40 * ky), 3.2, Paint()..color = C.accent);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter o) => false;
+}
+
+class _AgeScale extends StatelessWidget {
+  const _AgeScale();
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, c) {
+        final w = c.maxWidth;
+        return Stack(children: [
+          Positioned(top: 24, left: 0, right: 0, child: Container(height: 6, decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(3)))),
+          Positioned(top: 24, left: w * .225, width: w * .30, child: Container(height: 6, decoration: BoxDecoration(color: _orange.withValues(alpha: .6), borderRadius: BorderRadius.circular(3)))),
+          Positioned(
+              top: 18,
+              left: w * .225 - 8,
+              child: Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: C.ink, width: 2)))),
+          Positioned(left: w * .225 - 30, top: 0, width: 60, child: Center(child: Text('reale 29', style: outfit(11)))),
+          Positioned(
+              top: 18,
+              left: w * .525 - 8,
+              child: Container(width: 16, height: 16, decoration: const BoxDecoration(color: _orange, shape: BoxShape.circle))),
+          Positioned(left: w * .525 - 30, top: 0, width: 60, child: Center(child: Text('corpo 41', style: outfit(11, color: _orange)))),
+          Positioned(left: 0, top: 40, child: Text('20', style: outfit(10, color: C.mute))),
+          Positioned(right: 0, top: 40, child: Text('60', style: outfit(10, color: C.mute))),
+        ]);
+      });
+}
+
+// ------------------------------------------------------------ ANDAMENTO
+class AndamentoPesoPage extends StatelessWidget {
+  const AndamentoPesoPage({super.key});
+  @override
+  Widget build(BuildContext context) => _page('ANDAMENTO', dockLabel: 'Registra peso', bottom: null, [
+        subTitle('Il tuo\npercorso', size: 40, top: 18),
+        _segmented(['1 mese', '3 mesi', 'Anno'], 1),
+        const SizedBox(height: 14),
+        Glass(
+            child: Column(children: [
+          Align(
+              alignment: Alignment.centerLeft,
+              child: Text('110.5 kg · oggi', style: outfit(11, color: C.mute))),
+          const SizedBox(height: 10),
+          const SizedBox(height: 150, width: double.infinity, child: CustomPaint(painter: _PathLine())),
+          const SizedBox(height: 6),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final t in ['7 set', '5 ott', '19 ott', '9 nov']) Text(t, style: outfit(11, color: C.mute)),
+          ]),
+        ])),
+        const SizedBox(height: 14),
+        const StatRow([('Attuale', '110.5'), ('Ideale', '85.0'), ('Mancano', '25.5')], dotValue: true, valueSize: 24),
+        const SizedBox(height: 10),
+        const StatRow([('Ultimi 3 mesi', '-1.9'), ('Media sett.', '-0.2'), ('Pesate', '31')], dotValue: true, valueSize: 24),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
+          decoration: BoxDecoration(color: C.glass, borderRadius: BorderRadius.circular(34), border: Border.all(color: C.line)),
+          child: Text("Le pesate arrivano dalla bilancia o dall'inserimento manuale. Il peso ideale si cambia dal profilo.",
+              textAlign: TextAlign.center, style: outfit(12, color: C.mute, h: 1.45)),
+        ),
+      ]);
+}
+
+class _PathLine extends CustomPainter {
+  const _PathLine();
+  @override
+  void paint(Canvas c, Size s) {
+    final k = s.width / 298;
+    const pts = [(8.0, 15.1), (48.3, 16.9), (88.6, 18.3), (128.9, 20.5), (169.1, 21.4), (209.4, 22.3), (249.7, 23.2), (290.0, 23.6)];
+    final path = Path()..moveTo(pts[0].$1 * k, pts[0].$2);
+    for (final p in pts.skip(1)) {
+      path.lineTo(p.$1 * k, p.$2);
+    }
+    c.drawPath(path, Paint()..color = C.accent..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeJoin = StrokeJoin.round);
+    for (final (i, p) in pts.indexed) {
+      final last = i == pts.length - 1;
+      c.drawCircle(Offset(p.$1 * k, p.$2), last ? 4.5 : 2.8, Paint()..color = last ? C.accent : Colors.white);
+      c.drawCircle(Offset(p.$1 * k, p.$2), last ? 4.5 : 2.8, Paint()..color = C.accent..style = PaintingStyle.stroke..strokeWidth = 1.6);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter o) => false;
+}
+
+// ------------------------------------------------------------ NUOVA MISURAZIONE
+class NuovaMisurazionePage extends StatelessWidget {
+  const NuovaMisurazionePage({super.key});
+  Widget _where(IconData i, String t) => Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: .55), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
+        child: Row(children: [Icon(i, size: 18, color: C.accent), const SizedBox(width: 12), Text(t, style: outfit(14))]),
+      );
+  @override
+  Widget build(BuildContext context) => SubPage('NUOVA MISURAZIONE', 'PESO', dock: false, bottom: const WideButton('Salva misurazione', Icons.check), [
+        subTitle('Quanto pesi\noggi?', size: 44),
+        const SizedBox(height: 8),
+        Text('Con Mi Scale 2 il peso arriva da solo · non si modifica', style: outfit(12, color: C.mute)),
+        const SizedBox(height: 34),
+        Center(child: Text('110.5', style: ndot(72, ls: 2.9))),
+        const SizedBox(height: 4),
+        Center(child: label('KG · LETTO DALLA BILANCIA · 07:12', size: 12, ls: 1.4)),
+        _lbl('ORIGINE', top: 30),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [_chip('Mi Scale 2', true), _chip('A mano', false)]),
+        _lbl('DOVE COMPARE', top: 26),
+        const SizedBox(height: 2),
+        _where(Icons.monitor_weight_outlined, 'Peso · andamento, IMC e composizione'),
+        _where(Icons.sentiment_satisfied_alt_outlined, 'Benessere · riepilogo giornata'),
+      ]);
+}
+
+// ------------------------------------------------------------ PESO IDEALE
+class PesoIdealePage extends StatelessWidget {
+  const PesoIdealePage({super.key});
+  @override
+  Widget build(BuildContext context) => SubPage('PESO IDEALE', 'PESO', dock: false, bottom: const WideButton('Salva peso ideale', Icons.check), [
+        subTitle('Qual è il tuo\npeso ideale?', size: 44),
+        const SizedBox(height: 8),
+        Text('Te lo indica il dietista · puoi cambiarlo', style: outfit(12, color: C.mute)),
+        const SizedBox(height: 34),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          _round('−'),
+          Text('85.0', style: ndot(72, ls: 2.9)),
+          _round('+'),
+        ]),
+        const SizedBox(height: 4),
+        Center(child: label('KG · MANCANO 25.5 KG DA OGGI', size: 12, ls: 1.4)),
+        _lbl('SUGGERITI', top: 30),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (t, on) in [('75.0', false), ('80.0', false), ('85.0', true), ('90.0', false), ('+ altro', false)]) _chip(t, on)
+        ]),
+        _lbl("ALTEZZA · PER IL CALCOLO DELL'IMC", top: 26),
+        Container(
+          height: 56,
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .55), borderRadius: BorderRadius.circular(28), border: Border.all(color: C.line)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            _round('−', s: 40, fs: 22),
+            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Text('185', style: ndot(30, ls: 1.2)),
+              const SizedBox(width: 6),
+              Text('cm', style: outfit(14)),
+            ]),
+            _round('+', s: 40, fs: 22),
+          ]),
+        ),
+        Container(
+          height: 46,
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.only(left: 14, right: 16),
+          decoration: BoxDecoration(color: Colors.white.withValues(alpha: .55), borderRadius: BorderRadius.circular(23), border: Border.all(color: _green)),
+          child: Row(children: [
+            Container(width: 10, height: 10, decoration: const BoxDecoration(color: _green, shape: BoxShape.circle)),
+            const SizedBox(width: 12),
+            Expanded(child: Text('IMC a 85.0 kg · 24.8', style: outfit(14))),
+            Text('peso forma', style: outfit(12, color: _green)),
+          ]),
+        ),
+      ]);
+}
+
+/// Storico delle pesate (terzo elenco della home Peso, con dock "Storico").
+class StoricoPesoPage extends StatelessWidget {
+  const StoricoPesoPage({super.key});
+  Widget _r(String d, String v, {bool last = false}) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: C.line))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(d, style: outfit(14)),
+          Text(v, style: ndot(20)),
+        ]),
+      );
+  @override
+  Widget build(BuildContext context) => _page('STORICO', dockLabel: 'Storico', [
+        subTitle('Le tue\npesate', size: 40, top: 18),
+        const SizedBox(height: 12),
+        _r('Lun 9 nov · 07:12', '110.5 kg'),
+        _r('Sab 7 nov · 07:30', '110.7 kg'),
+        _r('Gio 5 nov · 07:05', '110.8 kg', last: true),
+      ]);
+}

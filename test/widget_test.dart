@@ -2,10 +2,8 @@ import 'package:app_salute/main.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   // Nei test il font di riserva (Ahem) è molto più largo di quello reale:
   // gli overflow di layout che ne derivano non sono errori dell'app.

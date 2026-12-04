@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../theme.dart';
 import 'cibo.dart';
+import 'scanner_live.dart';
 
 /// Foglio per aggiungere a mano un alimento a un pasto.
 Future<void> showQuickAdd(BuildContext context, String slot) =>
@@ -97,6 +98,26 @@ class _QuickAddState extends State<_QuickAdd> {
               );
               Navigator.pop(context);
             },
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () {
+              final nav = Navigator.of(context);
+              final slot = widget.slot;
+              nav.pop();
+              nav.push(
+                MaterialPageRoute(builder: (_) => LiveScannerPage(slot: slot)),
+              );
+            },
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: C.chip,
+                borderRadius: BorderRadius.circular(23),
+              ),
+              child: Text('Scansiona il codice', style: outfit(14)),
+            ),
           ),
           const SizedBox(height: 10),
           GestureDetector(

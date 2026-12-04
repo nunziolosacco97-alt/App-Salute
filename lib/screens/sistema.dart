@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/store.dart';
+import '../platform/reminders.dart';
 import '../theme.dart';
 import 'cibo.dart';
 
@@ -307,8 +308,53 @@ class PrimoAvvioPage extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ PROMEMORIA
-class PromemoriaPage extends StatelessWidget {
+class PromemoriaPage extends StatefulWidget {
   const PromemoriaPage({super.key});
+  @override
+  State<PromemoriaPage> createState() => _PromemoriaPageState();
+}
+
+class _PromemoriaPageState extends State<PromemoriaPage> {
+  static const _icons = {
+    1: Icons.restaurant,
+    2: Icons.directions_walk,
+    3: Icons.sentiment_satisfied_alt,
+  };
+  static const _sub = {
+    1: "Se a quell'ora non hai inserito niente",
+    2: "Meno di 5.000 passi a quell'ora",
+    3: 'Umore e note della sera',
+  };
+
+  Widget _live(Reminder r) => _row(
+    _icons[r.id]!,
+    r.title,
+    _sub[r.id]!,
+    trailing: Row(
+      children: [
+        GestureDetector(
+          onTap: () async {
+            final t = await showTimePicker(
+              context: context,
+              initialTime: TimeOfDay(hour: r.hour, minute: r.minute),
+            );
+            if (t != null) {
+              setState(() {
+                r.hour = t.hour;
+                r.minute = t.minute;
+              });
+            }
+          },
+          child: _timeChip(r.time),
+        ),
+        GestureDetector(
+          onTap: () => setState(() => r.on = !r.on),
+          child: _Switch(r.on),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => SubPage(
     'IMPOSTAZIONI',
@@ -316,38 +362,10 @@ class PromemoriaPage extends StatelessWidget {
     [
       subTitle('Promemoria', size: 44, top: 24),
       _note(
-        'Solo quando serve. Niente notifiche di cibo e movimento se hai già registrato.',
+        'Solo quando serve: se per oggi hai già registrato, l\'avviso di oggi salta. '
+        'Gli avvisi si aggiornano ogni volta che apri l\'app.',
       ),
-      _row(
-        Icons.restaurant,
-        'Nessun cibo registrato',
-        "Se a quell'ora non hai inserito niente",
-        trailing: Row(children: [_timeChip('20:30'), const _Switch(true)]),
-      ),
-      _row(
-        Icons.directions_walk,
-        'Nessun movimento',
-        "Passi sotto soglia a quell'ora",
-        trailing: Row(children: [_timeChip('18:00'), const _Switch(true)]),
-      ),
-      _row(
-        Icons.directions_walk,
-        'Obiettivo passi raggiunto',
-        'Una sola volta al giorno',
-        trailing: const _Switch(true),
-      ),
-      _row(
-        Icons.sentiment_satisfied_alt,
-        'Registra la giornata',
-        'Umore e note della sera',
-        trailing: Row(children: [_timeChip('22:00'), const _Switch(true)]),
-      ),
-      _row(
-        Icons.restaurant,
-        'Cheat day oltre il massimo',
-        'Quando superi le 2.100 kcal',
-        trailing: const _Switch(true),
-      ),
+      for (final r in reminders.items) _live(r),
       _sec('NON DISTURBARE'),
       Glass(
         child: Row(
@@ -360,7 +378,23 @@ class PromemoriaPage extends StatelessWidget {
       ),
     ],
     dock: false,
-    bottom: const WideButton('Salva', Icons.check),
+    bottom: WideButton(
+      'Salva',
+      Icons.check,
+      onTap: () async {
+        await reminders.save();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              reminders.supported
+                  ? 'Promemoria salvati'
+                  : 'Salvati (le notifiche funzionano solo sul telefono)',
+            ),
+          ),
+        );
+      },
+    ),
   );
 }
 

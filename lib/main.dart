@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data/store.dart';
+import 'platform/reminders.dart';
 import 'platform/salute_health.dart';
 import 'screens/home.dart';
 import 'theme.dart';
@@ -10,6 +11,9 @@ Future<void> main() async {
   await store.load();
   // Sincronizzazione silenziosa con Health Connect (solo Android).
   saluteHealth.sync();
+  await reminders.load();
+  reminders.reschedule();
+  store.addListener(reminders.reschedule);
   runApp(const AppSalute());
 }
 

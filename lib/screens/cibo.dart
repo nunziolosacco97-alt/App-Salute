@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../theme.dart';
+import 'scanner_live.dart';
 
 // Colori NOVA / stato
 const _green = Color(0xFF2F9E63);
@@ -266,7 +267,7 @@ class ScannerPage extends StatelessWidget {
               child: GestureDetector(
                 onTap: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const SchedaProdottoPage()),
+                  MaterialPageRoute(builder: (_) => const LiveScannerPage()),
                 ),
                 child: Container(
                   decoration: BoxDecoration(

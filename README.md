@@ -31,3 +31,14 @@ flutter run                 # telefono collegato via USB, debug abilitato
 flutter build apk --release # APK in build/app/outputs/flutter-apk/
 flutter build windows       # versione PC (solo su Windows)
 ```
+
+## Font Ndot 57 (Nothing)
+
+I numeri grandi usano Ndot 57. I file `.otf` sono per uso personale e **non sono nel repository**
+(`assets/fonts/ndot/` è in `.gitignore`). Su ogni PC dove compili, copia lì:
+
+- `Ndot-57.otf`
+- `Ndot-57-Aligned.otf`
+- `NDot57Caps.otf`
+
+Senza questi file `flutter build` si ferma con "asset not found".

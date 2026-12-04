@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Palette "Lavanda chiara" (vedi docs/spiegazione-app.md).
 class C {
@@ -35,10 +34,10 @@ TextStyle outfit(double size,
         letterSpacing: ls,
         height: h);
 
-/// Numeri grandi. Il font Ndot57 di Nothing ha una licenza che ne vieta la
-/// redistribuzione: qui un font a punti libero, da sostituire se hai la licenza.
+/// Numeri grandi in Ndot 57 (Nothing). Il file sta in assets/fonts/ndot/ ed è
+/// escluso da git: va copiato a mano su ogni PC (vedi README).
 TextStyle ndot(double size, {Color color = C.ink, double ls = 0}) =>
-    GoogleFonts.dotGothic16(fontSize: size, color: color, letterSpacing: ls);
+    TextStyle(fontFamily: 'Ndot57', fontSize: size, color: color, letterSpacing: ls);
 
 /// Etichetta in maiuscolo spaziata.
 Widget label(String t, {Color color = C.mute, double size = 11, double ls = 1.5}) =>

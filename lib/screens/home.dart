@@ -5,6 +5,9 @@ import 'cibo.dart';
 import 'peso.dart';
 import 'sistema.dart';
 import 'watch.dart';
+import 'watch2.dart';
+import 'camminata.dart';
+import 'pasti.dart';
 import 'benessere.dart';
 
 /// Linea con punti, normalizzata sui valori (0 = basso, 1 = alto).
@@ -405,6 +408,19 @@ class BenesserePage extends StatelessWidget {
               ('Offline', const OfflinePage()),
               ('Orologio', const OrologioPage()),
               ('Widget', const WidgetPage()),
+              ('Orologio corsa', const OrologioCorsaPage()),
+              ('Orologio movimento', const OrologioMovimentoPage()),
+              ('Quadranti', const OrologioQuadrantiPage()),
+              ('Obiettivo passi', const ObiettivoPassiPage()),
+              ('Camminata', const CamminataRilevataPage()),
+              ('Riepilogo camminata', const RiepilogoCamminataPage()),
+              ('Fonte passi', const FontePassiPage()),
+              ('Registra pasto', const RegistraPastoPage()),
+              ('Bilancia', const BilanciaHotoPage()),
+              ('Fuori tetto', const GiornataFuoriTettoPage()),
+              ('Cheat day', const CheatDayImpostazioniPage()),
+              ('Cheat day in corso', const CheatDayInCorsoPage()),
+              ('Prospetto dieta', const ProspettoDietaPage()),
             ])
               GestureDetector(
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => pg)),

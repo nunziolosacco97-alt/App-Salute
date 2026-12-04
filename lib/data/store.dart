@@ -23,6 +23,31 @@ class WeightEntry {
   );
 }
 
+/// Una corsa (dall'orologio via Health Connect o dal GPS del telefono).
+class RunEntry {
+  final DateTime at;
+  final double km;
+  final int seconds;
+  final int? avgHr;
+  final String source; // 'OnePlus Watch 3' | 'GPS telefono'
+  const RunEntry(this.at, this.km, this.seconds, this.avgHr, this.source);
+  double get paceMinKm => km <= 0 ? 0 : seconds / 60 / km;
+  Map<String, dynamic> toJson() => {
+    'at': at.toIso8601String(),
+    'km': km,
+    's': seconds,
+    'hr': avgHr,
+    'src': source,
+  };
+  factory RunEntry.fromJson(Map<String, dynamic> j) => RunEntry(
+    DateTime.parse(j['at']),
+    (j['km'] as num).toDouble(),
+    j['s'],
+    j['hr'],
+    j['src'] ?? '',
+  );
+}
+
 class MealEntry {
   final DateTime at;
   final String slot; // Colazione, Pranzo, Cena, Merenda
@@ -156,6 +181,7 @@ class Store extends ChangeNotifier {
   final List<MealEntry> meals = [];
   final List<MoodEntry> moods = [];
   final Map<String, int> steps = {};
+  final List<RunEntry> runs = [];
   final List<Goal> goals = [];
 
   DateTime get today => DateTime.now();
@@ -337,6 +363,17 @@ class Store extends ChangeNotifier {
     return true;
   }
 
+  /// Corsa importata o registrata: salta i duplicati (stesso inizio).
+  bool addRun(RunEntry r) {
+    if (runs.any((x) => x.at.difference(r.at).inMinutes.abs() < 2)) {
+      return false;
+    }
+    runs.add(r);
+    runs.sort((a, b) => b.at.compareTo(a.at));
+    _changed();
+    return true;
+  }
+
   void setSteps(DateTime d, int n) {
     if (steps[dayKey(d)] == n) return;
     steps[dayKey(d)] = n;
@@ -366,6 +403,7 @@ class Store extends ChangeNotifier {
     moods.clear();
     steps.clear();
     goals.clear();
+    runs.clear();
     demo = false;
     _changed();
   }
@@ -389,6 +427,7 @@ class Store extends ChangeNotifier {
     'moods': moods.map((e) => e.toJson()).toList(),
     'steps': steps,
     'goals': goals.map((e) => e.toJson()).toList(),
+    'runs': runs.map((e) => e.toJson()).toList(),
   };
 
   Future<void> _save() async {
@@ -459,6 +498,9 @@ class Store extends ChangeNotifier {
     steps
       ..clear()
       ..addAll(st);
+    runs
+      ..clear()
+      ..addAll(((j['runs'] ?? []) as List).map((e) => RunEntry.fromJson(e)));
     goals
       ..clear()
       ..addAll(gl);
@@ -611,6 +653,23 @@ class Store extends ChangeNotifier {
       ),
     ]);
     steps[dayKey(d0)] = 7842;
+    for (final (daysAgo, km, sec, hr) in [
+      (2, 6.02, 1934, 158),
+      (8, 11.02, 3580, 162),
+      (10, 8.40, 2770, 155),
+      (13, 5.10, 1625, 160),
+      (17, 14.20, 4780, 157),
+    ]) {
+      runs.add(
+        RunEntry(
+          DateTime(d0.year, d0.month, d0.day - daysAgo, 7, 30),
+          km,
+          sec,
+          hr,
+          'OnePlus Watch 3',
+        ),
+      );
+    }
   }
 }
 
@@ -625,6 +684,19 @@ String fmtInt(num n) {
     b.write(s[i]);
   }
   return (n < 0 ? '−' : '') + b.toString();
+}
+
+String fmtDur(int sec) {
+  final h = sec ~/ 3600, m = (sec % 3600) ~/ 60, s = sec % 60;
+  final mm = m.toString().padLeft(2, '0'), ss = s.toString().padLeft(2, '0');
+  return h > 0 ? '$h:$mm:$ss' : '$m:$ss';
+}
+
+String fmtPace(double minKm) {
+  if (minKm <= 0) return "--'--\"";
+  final m = minKm.floor();
+  final s = ((minKm - m) * 60).round();
+  return "$m'${s.toString().padLeft(2, '0')}\"";
 }
 
 String fmtKg(double kg) => kg.toStringAsFixed(1);

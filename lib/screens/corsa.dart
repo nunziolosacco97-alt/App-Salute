@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/store.dart';
 import '../theme.dart';
 import 'home.dart';
 
@@ -316,30 +317,54 @@ class StoricoPage extends StatelessWidget {
       dock: Section.sport,
       dockLabel: 'Sport',
       action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          _title('Le tue\ncorse'),
-          const SizedBox(height: 16),
-          label('RECORD PERSONALI', ls: 1.5),
-          const SizedBox(height: 8),
-          Row(
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final runs = store.runs;
+          final longest = runs.isEmpty
+              ? 0.0
+              : runs.map((r) => r.km).reduce((a, b) => a > b ? a : b);
+          final best = runs.isEmpty
+              ? 0.0
+              : runs.map((r) => r.paceMinKm).reduce((a, b) => a < b ? a : b);
+          final total = runs.fold<double>(0, (a, r) => a + r.km);
+          return ListView(
+            padding: EdgeInsets.zero,
             children: [
-              _pr('5 km', '26:12'),
-              _pr('10 km', '54:20'),
-              _pr('Più lunga', '14.2 km'),
+              _title('Le tue\ncorse'),
+              const SizedBox(height: 16),
+              label('RECORD PERSONALI', ls: 1.5),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _pr('Più lunga', '${longest.toStringAsFixed(1)} km'),
+                  _pr('Passo migliore', fmtPace(best)),
+                  _pr('Totale', '${total.round()} km'),
+                ],
+              ),
+              const SizedBox(height: 18),
+              label('ULTIME', ls: 1.5),
+              if (runs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(
+                    'Nessuna corsa ancora. Corri con l\'orologio: arriva qui da sola.',
+                    style: outfit(13, color: C.mute),
+                  ),
+                ),
+              for (final r in runs.take(20))
+                _run(
+                  fmtShort(r.at),
+                  '${fmtDur(r.seconds)} · ${fmtPace(r.paceMinKm)}/km'
+                  '${r.avgHr != null ? ' · ${r.avgHr} bpm' : ''}',
+                  r.km.toStringAsFixed(2),
+                  pr: r.km == longest && runs.length > 1,
+                ),
+              const SizedBox(height: 14),
+              _tabs(context, 'Storico'),
             ],
-          ),
-          const SizedBox(height: 18),
-          label('ULTIME', ls: 1.5),
-          _run('Lun 9 nov', '32:14 · 5\'21"/km', '6.02'),
-          _run('Mar 3 nov', '59:40 · 5\'24"/km', '11.02', pr: true),
-          _run('Dom 1 nov', '46:10 · 5\'30"/km', '8.40'),
-          _run('Gio 29 ott', '27:05 · 5\'18"/km', '5.10'),
-          _run('Dom 25 ott', '1:19:40 · 5\'37"/km', '14.20', pr: true),
-          const SizedBox(height: 14),
-          _tabs(context, 'Storico'),
-        ],
+          );
+        },
       ),
     ),
   );

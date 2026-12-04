@@ -12,13 +12,37 @@ class SaluteHealth {
   SaluteHealth._();
   static final SaluteHealth instance = SaluteHealth._();
 
-  static const _types = [HealthDataType.STEPS, HealthDataType.WEIGHT];
+  static const _types = [
+    HealthDataType.STEPS,
+    HealthDataType.WEIGHT,
+    HealthDataType.WORKOUT,
+    HealthDataType.HEART_RATE,
+  ];
 
   String lastMessage = 'Mai sincronizzato';
   bool _configured = false;
   final Health _health = Health();
 
   bool get supported => !kIsWeb && Platform.isAndroid;
+
+  Future<int?> _hr(DateTime a, DateTime b) async {
+    try {
+      final pts = await _health.getHealthDataFromTypes(
+        types: const [HealthDataType.HEART_RATE],
+        startTime: a,
+        endTime: b,
+      );
+      final vals = [
+        for (final p in pts)
+          if (p.value is NumericHealthValue)
+            (p.value as NumericHealthValue).numericValue.toDouble(),
+      ];
+      if (vals.isEmpty) return null;
+      return (vals.reduce((x, y) => x + y) / vals.length).round();
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Chiede i permessi (se servono) e scarica gli ultimi 14 giorni.
   /// Ritorna true se ha letto qualcosa.
@@ -61,7 +85,38 @@ class SaluteHealth {
           added++;
         }
       }
-      lastMessage = 'Sincronizzato: passi 14 giorni, $added nuovi pesi';
+      var runs = 0;
+      final wk = await _health.getHealthDataFromTypes(
+        types: const [HealthDataType.WORKOUT],
+        startTime: now.subtract(const Duration(days: 90)),
+        endTime: now,
+      );
+      for (final p in wk) {
+        final v = p.value;
+        if (v is! WorkoutHealthValue ||
+            v.workoutActivityType != HealthWorkoutActivityType.RUNNING) {
+          continue;
+        }
+        final meters = v.totalDistance ?? 0;
+        if (meters <= 0) continue;
+        final km = v.totalDistanceUnit == HealthDataUnit.MILE
+            ? meters * 1.609344
+            : meters / 1000;
+        final hr = await _hr(p.dateFrom, p.dateTo);
+        if (store.addRun(
+          RunEntry(
+            p.dateFrom,
+            double.parse(km.toStringAsFixed(2)),
+            p.dateTo.difference(p.dateFrom).inSeconds,
+            hr,
+            'OnePlus Watch 3',
+          ),
+        )) {
+          runs++;
+        }
+      }
+      lastMessage =
+          'Sincronizzato: passi 14 giorni, $added nuovi pesi, $runs nuove corse';
       return true;
     } catch (e) {
       lastMessage = 'Errore Health Connect: $e';

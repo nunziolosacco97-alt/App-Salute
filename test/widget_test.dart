@@ -1,5 +1,6 @@
 import 'package:app_salute/main.dart';
 import 'package:app_salute/screens/benessere.dart';
+import 'package:app_salute/screens/corsa.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:app_salute/data/store.dart';
@@ -122,6 +123,7 @@ void main() {
     ('Calendario', const CalendarioPage()),
     ('Riepilogo settimana', const RiepilogoSettimanaPage()),
     ('Riepilogo mese', const RiepilogoMesePage()),
+    ('Storico corse', const StoricoPage()),
     ('Obiettivi', const ObiettiviPage()),
     ('Nuovo obiettivo', const NuovoObiettivoPage()),
     ('Dettaglio obiettivo', const ObiettivoDettaglioPage(goalId: 'g2')),
@@ -140,6 +142,19 @@ void main() {
       expect(noException(t), true);
     });
   }
+
+  test('le corse si salvano, si reimportano e non si duplicano', () {
+    store.clearAll();
+    final r = RunEntry(DateTime(2026, 11, 9, 7, 30), 6.02, 1934, 158, 'x');
+    expect(store.addRun(r), true);
+    expect(store.addRun(r), false);
+    final json = store.exportJson();
+    store.clearAll();
+    store.importJson(json, save: false);
+    expect(store.runs.length, 1);
+    expect(store.runs.first.avgHr, 158);
+    expect(fmtPace(store.runs.first.paceMinKm), "5'21\"");
+  });
 }
 
 bool noException(WidgetTester t) => t.takeException() == null;

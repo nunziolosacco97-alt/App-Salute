@@ -1,6 +1,7 @@
 import 'package:app_salute/main.dart';
+import 'package:app_salute/screens/benessere.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:app_salute/data/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -79,4 +80,35 @@ void main() {
     store.addMeal(MealEntry(d, 'Cena', 'z', 500));
     expect(store.dietState(d), 2);
   });
+
+  test('umore medio e sentimenti più frequenti', () {
+    store.clearAll();
+    final d = DateTime.now();
+    store.setMood(MoodEntry(d, 4, ['Grato', 'Calmo']));
+    store.setMood(MoodEntry(d.subtract(const Duration(days: 1)), 2, ['Grato']));
+    expect(store.avgMood([d, d.subtract(const Duration(days: 1))]), 3);
+    expect(
+      store.topFeelings([d, d.subtract(const Duration(days: 1))]).first.key,
+      'Grato',
+    );
+  });
+
+  for (final (name, page) in <(String, Widget)>[
+    ('Prospetto', const ProspettoPage()),
+    ('Calendario', const CalendarioPage()),
+    ('Riepilogo settimana', const RiepilogoSettimanaPage()),
+    ('Riepilogo mese', const RiepilogoMesePage()),
+  ]) {
+    testWidgets('$name si disegna con dati salvati', (t) async {
+      ignoreOverflow();
+      t.view.physicalSize = const Size(390, 1000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(home: page));
+      await t.pump();
+      expect(noException(t), true);
+    });
+  }
 }
+
+bool noException(WidgetTester t) => t.takeException() == null;

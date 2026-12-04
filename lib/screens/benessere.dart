@@ -139,104 +139,157 @@ Widget _bigStats(
   ),
 );
 
-// Linea dell'umore giornaliero (valori 0-1, 1 = in alto).
+// Linea dell'umore giornaliero: un punto per giorno (0..4, 4 in alto).
 class _MoodLine extends CustomPainter {
-  final double h;
-  const _MoodLine(this.h);
+  final List<int?> v;
+  const _MoodLine(this.v);
   @override
   void paint(Canvas c, Size s) {
-    final k = s.width / 334;
-    final ky = s.height / 100;
-    final p = Path()
-      ..moveTo(17 * k, 50 * ky)
-      ..cubicTo(42 * k, 50 * ky, 42 * k, 30 * ky, 67 * k, 30 * ky)
-      ..cubicTo(92 * k, 30 * ky, 92 * k, 30 * ky, 117 * k, 30 * ky)
-      ..cubicTo(142 * k, 30 * ky, 142 * k, 70 * ky, 167 * k, 70 * ky)
-      ..cubicTo(192 * k, 70 * ky, 192 * k, 30 * ky, 217 * k, 30 * ky)
-      ..cubicTo(242 * k, 30 * ky, 242 * k, 10 * ky, 267 * k, 10 * ky)
-      ..cubicTo(292 * k, 10 * ky, 292 * k, 50 * ky, 317 * k, 50 * ky);
+    if (v.isEmpty) return;
+    final n = v.length;
+    final pts = <Offset>[];
+    for (var i = 0; i < n; i++) {
+      final m = v[i];
+      if (m == null) continue;
+      final x = n == 1 ? s.width / 2 : s.width * (.05 + .9 * i / (n - 1));
+      final y = s.height * (.1 + .6 * (1 - m / 4));
+      pts.add(Offset(x, y));
+    }
+    if (pts.isEmpty) return;
+    final path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (var i = 1; i < pts.length; i++) {
+      final a = pts[i - 1], b = pts[i];
+      final mx = (a.dx + b.dx) / 2;
+      path.cubicTo(mx, a.dy, mx, b.dy, b.dx, b.dy);
+    }
     c.drawPath(
-      p,
+      path,
       Paint()
         ..color = C.ink
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4,
     );
-    for (final x in [17, 67, 117, 167, 217, 317]) {
-      final y = {17: 50, 67: 30, 117: 30, 167: 70, 217: 30, 317: 50}[x]!;
-      c.drawCircle(Offset(x * k, y * ky), 2.6, Paint()..color = C.ink);
+    var best = pts.first;
+    for (final p in pts) {
+      if (p.dy < best.dy) best = p;
+      c.drawCircle(p, 2.6, Paint()..color = C.ink);
     }
-    c.drawCircle(
-      Offset(267 * k, 10 * ky),
-      10,
-      Paint()..color = C.accent2.withValues(alpha: .4),
-    );
-    c.drawCircle(Offset(267 * k, 10 * ky), 4, Paint()..color = C.ink);
+    c.drawCircle(best, 10, Paint()..color = C.accent2.withValues(alpha: .4));
+    c.drawCircle(best, 4, Paint()..color = C.ink);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter o) => false;
+  bool shouldRepaint(covariant _MoodLine o) => true;
 }
 
-Widget _moodChart({double h = 100}) => SizedBox(
+Widget _moodChart(List<int?> v, {double h = 100}) => SizedBox(
   height: h,
   width: double.infinity,
-  child: CustomPaint(painter: _MoodLine(h)),
+  child: CustomPaint(painter: _MoodLine(v)),
 );
+
+/// Dati di una settimana, pronti per i grafici.
+class _WeekData {
+  final List<DateTime> days;
+  _WeekData(DateTime d) : days = store.weekOf(d);
+  List<int?> get moods => [for (final d in days) store.moodValue(d)];
+  List<int> get diet => [
+    for (final d in days)
+      switch (store.dietState(d)) {
+        null => 2,
+        0 => store.hasNova4(d) ? 1 : 0,
+        _ => 1,
+      },
+  ];
+
+  /// null = nessun dato, true = obiettivo passi raggiunto.
+  List<bool?> get move => [
+    for (final d in days) store.stepsOn(d) == 0 ? null : store.stepsGoalMet(d),
+  ];
+  int get dietOk => diet.where((x) => x == 0).length;
+  int get moveOk => move.where((x) => x == true).length;
+  int get moodDays => moods.where((x) => x != null).length;
+  String get avgLabel => Store.moodLabelFor(store.avgMood(days));
+  String get range =>
+      '${days.first.day} – ${fmtShort(days.last).toUpperCase()}';
+}
+
+Widget _moveDots(List<bool?> m) => Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 13),
+  child: Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      for (final x in m)
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: x == true ? C.accent : null,
+            shape: BoxShape.circle,
+            border: x == true
+                ? null
+                : Border.all(color: x == false ? C.bad : C.line, width: 1.5),
+          ),
+        ),
+    ],
+  ),
+);
+
+Widget _feelChips(Iterable<DateTime> days) {
+  final top = store.topFeelings(days);
+  if (top.isEmpty) {
+    return Text(
+      'Nessun sentimento registrato',
+      style: outfit(12, color: C.mute),
+    );
+  }
+  return Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final (i, e) in top.indexed) _chip('${e.key} ×${e.value}', i == 0),
+    ],
+  );
+}
 
 // ------------------------------------------------------------ PROSPETTO
 class ProspettoPage extends StatelessWidget {
   const ProspettoPage({super.key});
   @override
-  Widget build(BuildContext context) => _page('2 – 8 NOV', title: 'PROSPETTO', [
-    subTitle('Una settimana\nserena', size: 44),
-    const SizedBox(height: 8),
-    Text(
-      'Umore medio: Sereno · settimana 45',
-      style: outfit(12, color: C.mute),
-    ),
-    const SizedBox(height: 20),
-    _moodChart(),
-    _days(w: 34),
-    _lbl('DIETA RISPETTATA'),
-    const SizedBox(height: 8),
-    _week([0, 0, 1, 0, 0, 1, 2].map((e) => e == 2 ? 1 : e).toList(), size: 34),
-    _lbl('MOVIMENTO', top: 14),
-    const SizedBox(height: 8),
-    Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 13),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          for (final bad in [false, false, false, true, false, false, true])
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: bad ? null : C.accent,
-                shape: BoxShape.circle,
-                border: bad ? Border.all(color: C.bad, width: 1.5) : null,
-              ),
-            ),
-        ],
-      ),
-    ),
-    _bigStats(
-      [('dieta', '5/7'), ('movimento', '5/7'), ('obiettivi', '14/21')],
-      size: 28,
-      top: 18,
-    ),
-    const SizedBox(height: 16),
-    Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _chip('Motivato ×4', true),
-        _chip('Grato ×3', false),
-        _chip('Stanco ×2', false),
-      ],
-    ),
-  ]);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final w = _WeekData(store.today);
+      return _page(w.range, title: 'PROSPETTO', [
+        subTitle(
+          'Una settimana\n${w.avgLabel == '—' ? 'da riempire' : 'da ${w.avgLabel.toLowerCase()}'}',
+          size: 44,
+        ),
+        const SizedBox(height: 8),
+        Text('Umore medio: ${w.avgLabel}', style: outfit(12, color: C.mute)),
+        const SizedBox(height: 20),
+        _moodChart(w.moods),
+        _days(w: 34),
+        _lbl('DIETA RISPETTATA'),
+        const SizedBox(height: 8),
+        _week(w.diet, size: 34),
+        _lbl('MOVIMENTO', top: 14),
+        const SizedBox(height: 8),
+        _moveDots(w.move),
+        _bigStats(
+          [
+            ('dieta', '${w.dietOk}/7'),
+            ('movimento', '${w.moveOk}/7'),
+            ('umore', '${w.moodDays}/7'),
+          ],
+          size: 28,
+          top: 18,
+        ),
+        const SizedBox(height: 16),
+        _feelChips(w.days),
+      ]);
+    },
+  );
 }
 
 // ------------------------------------------------------------ REGISTRA GIORNATA
@@ -796,22 +849,38 @@ class ObiettivoDettaglioPage extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ CALENDARIO
-class CalendarioPage extends StatelessWidget {
+class CalendarioPage extends StatefulWidget {
   const CalendarioPage({super.key});
-  // giorno -> (colore, testo scuro?, badge)
-  static const _mood = {
-    1: (C.accent3, true, null),
-    2: (C.accent2, false, null),
-    3: (C.accent2, false, null),
-    4: (C.accent3, true, '!'),
-    5: (_lav2, true, '✕'),
-    6: (C.accent, false, null),
-    7: (C.accent2, false, null),
-    8: (C.accent3, true, '✕'),
-    9: (C.accent2, false, null),
-  };
+  @override
+  State<CalendarioPage> createState() => _CalendarioState();
+}
+
+class _CalendarioState extends State<CalendarioPage> {
+  late DateTime month = DateTime(store.today.year, store.today.month);
+  static const _moodCols = [_lav1, _lav2, C.accent3, C.accent2, C.accent];
+  static const _dark = [true, true, true, false, false];
+  static const _monthNames = [
+    'Gennaio',
+    'Febbraio',
+    'Marzo',
+    'Aprile',
+    'Maggio',
+    'Giugno',
+    'Luglio',
+    'Agosto',
+    'Settembre',
+    'Ottobre',
+    'Novembre',
+    'Dicembre',
+  ];
   Widget _cell(int d) {
-    final m = _mood[d];
+    final day = DateTime(month.year, month.month, d);
+    final mv = store.moodValue(day);
+    final ds = store.dietState(day);
+    final String? bdg = ds == 1
+        ? '!'
+        : (ds == 2 || (ds == 0 && store.hasNova4(day)) ? '✕' : null);
+    final m = mv == null ? null : (_moodCols[mv], _dark[mv], bdg);
     if (m == null) {
       return Center(
         child: SizedBox(
@@ -874,29 +943,45 @@ class CalendarioPage extends StatelessWidget {
     );
   }
 
-  Widget _nav(IconData i) => Container(
-    width: 44,
-    height: 44,
-    decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-    child: Icon(i, size: 20),
+  Widget _nav(IconData i, int step) => GestureDetector(
+    onTap: () =>
+        setState(() => month = DateTime(month.year, month.month + step)),
+    child: Container(
+      width: 44,
+      height: 44,
+      decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
+      child: Icon(i, size: 20),
+    ),
   );
   @override
   Widget build(BuildContext context) {
-    const offset = 6; // il 1 novembre 2026 è una domenica
+    final offset = DateTime(month.year, month.month, 1).weekday - 1;
+    final days = store.monthDays(month);
+    final dietRec = days.where((d) => store.dietState(d) != null).length;
+    final dietOk = days
+        .where((d) => store.dietState(d) == 0 && !store.hasNova4(d))
+        .length;
+    final stepsRec = days.where((d) => store.stepsOn(d) > 0).length;
+    final stepsOk = days
+        .where((d) => store.stepsOn(d) > 0 && store.stepsGoalMet(d))
+        .length;
     return _page('UMORE', title: 'CALENDARIO', [
       Padding(
         padding: const EdgeInsets.only(top: 44),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _nav(Icons.chevron_left),
+            _nav(Icons.chevron_left, -1),
             Column(
               children: [
-                Text('Novembre', style: outfit(36, w: FontWeight.w300, h: 1.1)),
-                Text('2026', style: outfit(12, color: C.mute)),
+                Text(
+                  _monthNames[month.month - 1],
+                  style: outfit(36, w: FontWeight.w300, h: 1.1),
+                ),
+                Text('${month.year}', style: outfit(12, color: C.mute)),
               ],
             ),
-            _nav(Icons.chevron_right),
+            _nav(Icons.chevron_right, 1),
           ],
         ),
       ),
@@ -920,7 +1005,7 @@ class CalendarioPage extends StatelessWidget {
         childAspectRatio: 390 / 7 / 36 * .9,
         children: [
           for (var i = 0; i < offset; i++) const SizedBox(),
-          for (var d = 1; d <= 30; d++) _cell(d),
+          for (var d = 1; d <= days.length; d++) _cell(d),
         ],
       ),
       const SizedBox(height: 14),
@@ -977,9 +1062,14 @@ class CalendarioPage extends StatelessWidget {
         ],
       ),
       _bigStats([
-        ('Umore medio', '3.7'),
-        ('Dieta', '6/9'),
-        ('Movimento', '7/9'),
+        (
+          'Umore medio',
+          store.avgMood(days) == null
+              ? '—'
+              : (store.avgMood(days)! + 1).toStringAsFixed(1),
+        ),
+        ('Dieta', '$dietOk/$dietRec'),
+        ('Passi', '$stepsOk/$stepsRec'),
       ], top: 14),
     ]);
   }
@@ -1107,94 +1197,50 @@ class RicordiPage extends StatelessWidget {
 class RiepilogoSettimanaPage extends StatelessWidget {
   const RiepilogoSettimanaPage({super.key});
   @override
-  Widget build(BuildContext context) =>
-      _page('SETTIMANA 45 · 2–8 NOV', title: 'RIEPILOGO', [
-        subTitle('Una settimana\nserena', size: 40, top: 24),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final w = _WeekData(store.today);
+      final prev = store.avgMood(
+        store.weekOf(store.today.subtract(const Duration(days: 7))),
+      );
+      final cur = store.avgMood(w.days);
+      final delta = (cur != null && prev != null) ? cur - prev : null;
+      return _page('${w.range}', title: 'RIEPILOGO', [
+        subTitle(
+          'Una settimana\n${w.avgLabel == '—' ? 'da riempire' : 'da ${w.avgLabel.toLowerCase()}'}',
+          size: 40,
+          top: 24,
+        ),
         const SizedBox(height: 8),
         Text(
-          'Umore medio: Sereno · +0.4 rispetto alla scorsa',
+          'Umore medio: ${w.avgLabel}${delta == null ? '' : ' · ${delta >= 0 ? '+' : '−'}${delta.abs().toStringAsFixed(1)} rispetto alla scorsa'}',
           style: outfit(12, color: C.mute, h: 1.4),
         ),
         _seg(['Settimana', 'Mese'], 0),
         const SizedBox(height: 16),
-        _moodChart(h: 90),
+        _moodChart(w.moods, h: 90),
         _days(w: 34),
         _lbl('DIETA', top: 14),
         const SizedBox(height: 6),
-        _week([0, 0, 0, 1, 0, 0, 1], size: 34),
+        _week(w.diet, size: 34),
         _lbl('MOVIMENTO', top: 12),
         const SizedBox(height: 6),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final bad in [false, false, false, true, false, false, true])
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: bad ? null : C.accent,
-                    shape: BoxShape.circle,
-                    border: bad ? Border.all(color: C.bad, width: 1.5) : null,
-                  ),
-                ),
-            ],
-          ),
-        ),
+        _moveDots(w.move),
         _bigStats([
-          ('Dieta', '5/7'),
-          ('Movimento', '5/7'),
-          ('Obiettivi', '14/21'),
+          ('Dieta', '${w.dietOk}/7'),
+          ('Movimento', '${w.moveOk}/7'),
+          ('Umore', '${w.moodDays}/7'),
         ], top: 14),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _chip('Motivato ×4', true),
-            _chip('Grato ×3', false),
-            _chip('Stanco ×2', false),
-          ],
-        ),
+        _feelChips(w.days),
       ]);
+    },
+  );
 }
 
 class RiepilogoMesePage extends StatelessWidget {
   const RiepilogoMesePage({super.key});
-  static const _cols = [
-    C.accent3,
-    C.accent2,
-    C.accent2,
-    C.accent3,
-    _lav2,
-    C.accent,
-    C.accent2,
-    C.accent3,
-    C.accent2,
-    C.accent2,
-    C.accent,
-    C.accent3,
-    C.accent2,
-    C.accent2,
-    _lav2,
-    C.accent3,
-    C.accent2,
-    C.accent,
-    C.accent2,
-    C.accent2,
-    C.accent3,
-    C.accent2,
-    C.accent,
-    C.accent2,
-    C.accent3,
-    C.accent2,
-    C.accent2,
-    C.accent2,
-    C.accent,
-    C.accent2,
-    C.accent2,
-  ];
   Widget _bar(double h, Color c, String t) => Expanded(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1217,7 +1263,8 @@ class RiepilogoMesePage extends StatelessWidget {
       ),
     ),
   );
-  Widget _row(String n, double f, String v, String sub) => Column(
+  static const _moodCols = [_lav1, _lav2, C.accent3, C.accent2, C.accent];
+  Widget _row(String n, double f, String v, int cheat, int bad) => Column(
     children: [
       Padding(
         padding: const EdgeInsets.only(top: 8),
@@ -1239,41 +1286,82 @@ class RiepilogoMesePage extends StatelessWidget {
           ],
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.only(left: 88, top: 4),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                if (sub.contains('cheat'))
+      if (cheat > 0 || bad > 0)
+        Padding(
+          padding: const EdgeInsets.only(left: 88, top: 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (cheat > 0)
+                    TextSpan(
+                      text: '! $cheat cheat day',
+                      style: outfit(11, color: _orange),
+                    ),
+                  if (cheat > 0)
+                    TextSpan(
+                      text: ' · ',
+                      style: outfit(11, color: C.mute),
+                    ),
                   TextSpan(
-                    text: '! 3 cheat day',
-                    style: outfit(11, color: _orange),
+                    text: '✕ $bad non rispettati',
+                    style: outfit(11, color: C.bad),
                   ),
-                if (sub.contains('cheat'))
-                  TextSpan(
-                    text: ' · ',
-                    style: outfit(11, color: C.mute),
-                  ),
-                TextSpan(
-                  text: '✕ ${sub.replaceAll('cheat|', '')}',
-                  style: outfit(11, color: C.bad),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
     ],
   );
   @override
-  Widget build(BuildContext context) =>
-      _page('OTTOBRE 2026', title: 'RIEPILOGO', [
-        subTitle('Un mese\nin crescita', size: 40, top: 24),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final now = store.today;
+      final days = store.monthDays(now);
+      final n = days.length;
+      const months = [
+        'GENNAIO',
+        'FEBBRAIO',
+        'MARZO',
+        'APRILE',
+        'MAGGIO',
+        'GIUGNO',
+        'LUGLIO',
+        'AGOSTO',
+        'SETTEMBRE',
+        'OTTOBRE',
+        'NOVEMBRE',
+        'DICEMBRE',
+      ];
+      final avg = store.avgMood(days);
+      final counts = List.filled(5, 0);
+      for (final d in days) {
+        final m = store.moodValue(d);
+        if (m != null) counts[m]++;
+      }
+      final maxC = counts.reduce((a, b) => a > b ? a : b);
+      final dietOk = days
+          .where((d) => store.dietState(d) == 0 && !store.hasNova4(d))
+          .length;
+      final dietRec = days.where((d) => store.dietState(d) != null).length;
+      final cheat = days.where((d) => store.dietState(d) == 1).length;
+      final stepsRec = days.where((d) => store.stepsOn(d) > 0).length;
+      final stepsOk = days
+          .where((d) => store.stepsOn(d) > 0 && store.stepsGoalMet(d))
+          .length;
+      final moodRec = days.where((d) => store.moodValue(d) != null).length;
+      return _page('${months[now.month - 1]} ${now.year}', title: 'RIEPILOGO', [
+        subTitle(
+          'Un mese\n${avg == null ? 'da riempire' : 'da ${Store.moodLabelFor(avg).toLowerCase()}'}',
+          size: 40,
+          top: 24,
+        ),
         const SizedBox(height: 8),
         Text(
-          'Umore medio: Bene · +0.3 rispetto a settembre',
+          'Umore medio: ${Store.moodLabelFor(avg)}',
           style: outfit(12, color: C.mute, h: 1.4),
         ),
         _seg(['Settimana', 'Mese'], 1),
@@ -1282,12 +1370,14 @@ class RiepilogoMesePage extends StatelessWidget {
           height: 34,
           child: Row(
             children: [
-              for (final c in _cols)
+              for (final d in days)
                 Expanded(
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 1),
                     decoration: BoxDecoration(
-                      color: c,
+                      color: store.moodValue(d) == null
+                          ? C.chip
+                          : _moodCols[store.moodValue(d)!],
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),
@@ -1300,7 +1390,7 @@ class RiepilogoMesePage extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final t in ['1', '10', '20', '31'])
+              for (final t in ['1', '10', '20', '$n'])
                 Text(t, style: outfit(10, color: C.mute)),
             ],
           ),
@@ -1312,28 +1402,34 @@ class RiepilogoMesePage extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _bar(16, _lav1, '2'),
-              _bar(21, _lav2, '3'),
-              _bar(56, C.accent3, '10'),
-              _bar(66, C.accent2, '12'),
-              _bar(26, C.accent, '4'),
+              for (var i = 0; i < 5; i++)
+                _bar(
+                  maxC == 0 ? 4 : 10 + 56.0 * counts[i] / maxC,
+                  _moodCols[i],
+                  '${counts[i]}',
+                ),
             ],
           ),
         ),
         _lbl('GIORNI NEL MESE', top: 14),
-        _row('Dieta', .71, '22/31', 'cheat|6 non rispettati'),
-        _row('Corsa', .81, '25/31', '6 non rispettati'),
-        _row('Passi', .68, '21/31', '10 non rispettati'),
-        _row('Obiettivi', .68, '68/100', '32 non rispettati'),
-        const SizedBox(height: 26),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _chip('Motivato ×14', true),
-            _chip('Grato ×9', false),
-            _chip('Stanco ×7', false),
-          ],
+        _row(
+          'Dieta',
+          dietRec == 0 ? 0 : dietOk / n,
+          '$dietOk/$n',
+          cheat,
+          dietRec - dietOk - cheat < 0 ? 0 : dietRec - dietOk - cheat,
         ),
+        _row(
+          'Passi',
+          stepsRec == 0 ? 0 : stepsOk / n,
+          '$stepsOk/$n',
+          0,
+          stepsRec - stepsOk,
+        ),
+        _row('Umore', moodRec / n, '$moodRec/$n', 0, 0),
+        const SizedBox(height: 26),
+        _feelChips(days),
       ]);
+    },
+  );
 }

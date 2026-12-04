@@ -168,6 +168,42 @@ class Store extends ChangeNotifier {
     return r.map((k, v) => MapEntry(k, (v * 100 / tot).round()));
   }
 
+  int? moodValue(DateTime d) => moodOn(d)?.mood;
+
+  /// Media dell'umore (0..4) sui giorni dati che hanno una registrazione.
+  double? avgMood(Iterable<DateTime> days) {
+    final v = [
+      for (final d in days)
+        if (moodValue(d) != null) moodValue(d)!,
+    ];
+    return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+  }
+
+  static String moodLabelFor(double? v) =>
+      v == null ? '—' : MoodEntry.labels[v.round().clamp(0, 4)];
+
+  /// Sentimenti più frequenti nei giorni dati, dal più al meno usato.
+  List<MapEntry<String, int>> topFeelings(
+    Iterable<DateTime> days, {
+    int n = 3,
+  }) {
+    final c = <String, int>{};
+    for (final d in days) {
+      for (final f in moodOn(d)?.feelings ?? <String>[]) {
+        c[f] = (c[f] ?? 0) + 1;
+      }
+    }
+    final l = c.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return l.take(n).toList();
+  }
+
+  List<DateTime> monthDays(DateTime m) {
+    final n = DateTime(m.year, m.month + 1, 0).day;
+    return [for (var i = 1; i <= n; i++) DateTime(m.year, m.month, i)];
+  }
+
+  bool stepsGoalMet(DateTime d) => stepsOn(d) >= stepsGoal;
+
   bool hasNova4(DateTime d) => mealsOn(d).any((m) => m.nova == 4);
 
   /// Media di una grandezza sui giorni della settimana che hanno pasti.
@@ -396,6 +432,21 @@ class Store extends ChangeNotifier {
           fat: past[i] * .031,
         ),
       );
+    }
+    const pm = [3, 2, 2, 1, 2, 3];
+    const ps = [10200, 9300, 12000, 6400, 10500, 8800];
+    const pf = [
+      ['Motivato', 'Grato'],
+      ['Grato'],
+      ['Motivato'],
+      ['Stanco'],
+      ['Motivato', 'Calmo'],
+      ['Grato'],
+    ];
+    for (var i = 0; i < pm.length; i++) {
+      final d = d0.subtract(Duration(days: i + 1));
+      moods.add(MoodEntry(d, pm[i], List<String>.from(pf[i])));
+      steps[dayKey(d)] = ps[i];
     }
     moods.add(MoodEntry(d0, 2, ['Motivato', 'Grato']));
     steps[dayKey(d0)] = 7842;

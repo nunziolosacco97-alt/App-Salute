@@ -3,6 +3,7 @@ import '../theme.dart';
 import 'corsa.dart';
 import 'cibo.dart';
 import 'peso.dart';
+import 'benessere.dart';
 
 /// Linea con punti, normalizzata sui valori (0 = basso, 1 = alto).
 class Spark extends StatelessWidget {
@@ -362,7 +363,7 @@ class BenesserePage extends StatelessWidget {
         dock: Section.benessere,
         dockLabel: 'Registra giornata',
         onDockActive: () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const UmorePage())),
+            .push(MaterialPageRoute(builder: (_) => const RegistraGiornataPage())),
         body: ListView(padding: EdgeInsets.zero, children: [
           const SizedBox(height: 26),
           Text('Giornata\nin sintesi', style: outfit(44, w: FontWeight.w300, ls: -.4, h: 1.1)),
@@ -385,6 +386,21 @@ class BenesserePage extends StatelessWidget {
           const SizedBox(height: 16),
           const StatRow([('Dieta', '5/7'), ('Movimento', '5/7'), ('Passi', '5/7')],
               dotValue: true, valueSize: 26),
+          const SizedBox(height: 16),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (t, pg) in <(String, Widget)>[
+              ('Prospetto', const ProspettoPage()),
+              ('Obiettivi', const ObiettiviPage()),
+              ('Calendario', const CalendarioPage()),
+              ('Ricordi', const RicordiPage()),
+              ('Riepilogo', const RiepilogoSettimanaPage()),
+              ('Mese', const RiepilogoMesePage()),
+              ('Umore', const UmorePage()),
+            ])
+              GestureDetector(
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => pg)),
+                  child: Tag(t)),
+          ]),
         ]),
       );
 }

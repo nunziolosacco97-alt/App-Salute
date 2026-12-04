@@ -27,8 +27,13 @@ TextStyle outfit(double size,
         Color color = C.ink,
         double ls = 0,
         double? h}) =>
-    GoogleFonts.outfit(
-        fontSize: size, fontWeight: w, color: color, letterSpacing: ls, height: h);
+    TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: size,
+        fontWeight: w,
+        color: color,
+        letterSpacing: ls,
+        height: h);
 
 /// Numeri grandi. Il font Ndot57 di Nothing ha una licenza che ne vieta la
 /// redistribuzione: qui un font a punti libero, da sostituire se hai la licenza.

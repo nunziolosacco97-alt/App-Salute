@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/store.dart';
+import '../platform/backup_file.dart';
 import '../platform/reminders.dart';
 import '../theme.dart';
 import 'cibo.dart';
@@ -495,33 +496,65 @@ class _DatiPageState extends State<DatiPage> {
   String format = 'CSV';
   void _say(BuildContext c, String t) =>
       ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
+  DateTime? last;
+
+  @override
+  void initState() {
+    super.initState();
+    lastBackup().then((d) {
+      if (mounted) setState(() => last = d);
+    });
+  }
+
   Future<void> _export(BuildContext c) async {
-    if (format == 'PDF')
+    if (format == 'PDF') {
       return _say(c, 'PDF non ancora disponibile: usa CSV o JSON');
-    await Clipboard.setData(
-      ClipboardData(
-        text: format == 'CSV' ? store.exportCsv() : store.exportJson(),
-      ),
-    );
-    if (c.mounted) _say(c, '$format copiato negli appunti');
+    }
+    try {
+      final ok = await exportToFile(format == 'CSV');
+      if (c.mounted && ok) _say(c, '$format esportato');
+    } catch (_) {
+      await Clipboard.setData(
+        ClipboardData(
+          text: format == 'CSV' ? store.exportCsv() : store.exportJson(),
+        ),
+      );
+      if (c.mounted) _say(c, '$format copiato negli appunti');
+    }
   }
 
   Future<void> _backup(BuildContext c) async {
-    await Clipboard.setData(ClipboardData(text: store.exportJson()));
-    if (c.mounted)
-      _say(
-        c,
-        'Backup copiato negli appunti: incollalo in un file o in una nota',
-      );
+    try {
+      final ok = await backupToFile();
+      if (ok) {
+        final d = await lastBackup();
+        if (mounted) setState(() => last = d);
+        if (c.mounted) _say(c, 'Backup salvato');
+      }
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: store.exportJson()));
+      if (c.mounted) {
+        _say(
+          c,
+          'Backup copiato negli appunti: incollalo in un file o in una nota',
+        );
+      }
+    }
   }
 
   Future<void> _restore(BuildContext c) async {
-    final t = (await Clipboard.getData('text/plain'))?.text ?? '';
+    String? t;
+    try {
+      t = await pickBackupText();
+    } catch (_) {
+      t = (await Clipboard.getData('text/plain'))?.text;
+    }
+    if (t == null) return;
     try {
       store.importJson(t);
-      if (c.mounted) _say(c, 'Dati ripristinati dagli appunti');
+      if (c.mounted) _say(c, 'Dati ripristinati');
     } catch (_) {
-      if (c.mounted) _say(c, 'Negli appunti non c\'è un backup valido');
+      if (c.mounted) _say(c, 'Quel file non è un backup valido');
     }
   }
 
@@ -580,7 +613,7 @@ class _DatiPageState extends State<DatiPage> {
       _row(
         Icons.file_download_outlined,
         'Esporta tutto',
-        'Cibo, peso, passi e umore · negli appunti',
+        'Cibo, peso, passi, corse e umore · come file',
         chevron: true,
         onTap: () => _export(context),
       ),
@@ -614,19 +647,16 @@ class _DatiPageState extends State<DatiPage> {
         ),
       ),
       _sec('BACKUP'),
-      _row(
-        Icons.cloud_outlined,
-        'Backup automatico',
-        'Ogni notte, solo con il Wi-Fi',
-        trailing: const _Switch(true),
-      ),
-      const SizedBox(height: 10),
       Glass(
         child: Column(
           children: [
-            _kv('Destinazione', 'Google Drive'),
-            _kv('Ultimo backup', 'Oggi · 03:12', top: 8),
-            _kv('Dimensione', '4.2 MB', top: 8),
+            _kv('Destinazione', 'File: Drive, e-mail, ...'),
+            _kv('Ultimo backup', last == null ? 'Mai' : fmtWhen(last!), top: 8),
+            _kv(
+              'Dimensione',
+              '${(store.exportJson().length / 1024).toStringAsFixed(1)} KB',
+              top: 8,
+            ),
           ],
         ),
       ),

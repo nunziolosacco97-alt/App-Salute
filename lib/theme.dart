@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 /// Palette "Lavanda chiara" (vedi docs/spiegazione-app.md).
@@ -21,27 +22,40 @@ class C {
   static Color glass = Colors.white.withValues(alpha: .6);
 }
 
-TextStyle outfit(double size,
-        {FontWeight w = FontWeight.w400,
-        Color color = C.ink,
-        double ls = 0,
-        double? h}) =>
-    TextStyle(
-        fontFamily: 'Outfit',
-        fontSize: size,
-        fontWeight: w,
-        color: color,
-        letterSpacing: ls,
-        height: h);
+TextStyle outfit(
+  double size, {
+  FontWeight w = FontWeight.w400,
+  Color color = C.ink,
+  double ls = 0,
+  double? h,
+}) => TextStyle(
+  fontFamily: 'Outfit',
+  fontSize: size,
+  fontWeight: w,
+  color: color,
+  letterSpacing: ls,
+  height: h,
+);
 
 /// Numeri grandi in Ndot 57 (Nothing). Il file sta in assets/fonts/ndot/ ed è
 /// escluso da git: va copiato a mano su ogni PC (vedi README).
-TextStyle ndot(double size, {Color color = C.ink, double ls = 0}) =>
-    TextStyle(fontFamily: 'Ndot57', fontSize: size, color: color, letterSpacing: ls);
+TextStyle ndot(double size, {Color color = C.ink, double ls = 0}) => TextStyle(
+  fontFamily: 'Ndot57',
+  fontSize: size,
+  color: color,
+  letterSpacing: ls,
+);
 
 /// Etichetta in maiuscolo spaziata.
-Widget label(String t, {Color color = C.mute, double size = 11, double ls = 1.5}) =>
-    Text(t, style: outfit(size, color: color, ls: ls));
+Widget label(
+  String t, {
+  Color color = C.mute,
+  double size = 11,
+  double ls = 1.5,
+}) => Text(
+  t,
+  style: outfit(size, color: color, ls: ls),
+);
 
 /// Sfera lavanda: metà alta nitida, metà bassa sfumata.
 class Orb extends StatelessWidget {
@@ -50,53 +64,63 @@ class Orb extends StatelessWidget {
   const Orb({super.key, required this.size, this.child});
   @override
   Widget build(BuildContext context) {
-    final grad = const RadialGradient(colors: [C.accent2, C.pink], stops: [0, .95]);
+    final grad = const RadialGradient(
+      colors: [C.accent2, C.pink],
+      stops: [0, .95],
+    );
     return SizedBox(
       width: size,
       height: size,
-      child: Stack(alignment: Alignment.center, children: [
-        Positioned(
-          top: 0,
-          child: ClipRect(
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: .5,
-              child: Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                      center: const Alignment(0, 1),
-                      radius: 1,
-                      colors: const [C.accent2, C.pink]),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 0,
-          child: ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            top: 0,
             child: ClipRect(
               child: Align(
-                alignment: Alignment.bottomCenter,
+                alignment: Alignment.topCenter,
                 heightFactor: .5,
-                child: Opacity(
-                  opacity: .8,
-                  child: Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: grad),
+                child: Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      center: const Alignment(0, 1),
+                      radius: 1,
+                      colors: const [C.accent2, C.pink],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        if (child != null) child!,
-      ]),
+          Positioned(
+            bottom: 0,
+            child: ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  heightFactor: .5,
+                  child: Opacity(
+                    opacity: .8,
+                    child: Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: grad,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (child != null) child!,
+        ],
+      ),
     );
   }
 }
@@ -107,23 +131,24 @@ class DotRing extends StatelessWidget {
   final int count;
   final Color color;
   final Widget? child;
-  const DotRing(
-      {super.key,
-      required this.size,
-      required this.fraction,
-      this.dot = 2,
-      this.count = 48,
-      this.color = C.accent,
-      this.child});
+  const DotRing({
+    super.key,
+    required this.size,
+    required this.fraction,
+    this.dot = 2,
+    this.count = 48,
+    this.color = C.accent,
+    this.child,
+  });
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _RingPainter(fraction, dot, count, color),
-          child: Center(child: child),
-        ),
-      );
+    width: size,
+    height: size,
+    child: CustomPaint(
+      painter: _RingPainter(fraction, dot, count, color),
+      child: Center(child: child),
+    ),
+  );
 }
 
 class _RingPainter extends CustomPainter {
@@ -139,9 +164,10 @@ class _RingPainter extends CustomPainter {
       final a = -math.pi / 2 + 2 * math.pi * i / n;
       p.color = i < (f.clamp(0, 1) * n).round() ? color : C.track;
       c.drawCircle(
-          Offset(s.width / 2 + r * math.cos(a), s.height / 2 + r * math.sin(a)),
-          dot,
-          p);
+        Offset(s.width / 2 + r * math.cos(a), s.height / 2 + r * math.sin(a)),
+        dot,
+        p,
+      );
     }
   }
 
@@ -162,50 +188,70 @@ class PhonePage extends StatelessWidget {
   final String? dockLabel;
   final Widget? action;
   final VoidCallback? onDockActive;
-  const PhonePage(
-      {super.key,
-      required this.title,
-      required this.right,
-      required this.body,
-      this.dock,
-      this.dockLabel,
-      this.action,
-      this.onDockActive});
+  const PhonePage({
+    super.key,
+    required this.title,
+    required this.right,
+    required this.body,
+    this.dock,
+    this.dockLabel,
+    this.action,
+    this.onDockActive,
+  });
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [.35, 1],
-              colors: [C.top, C.bottom]),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 24, 28, 20),
-            child: Column(children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [.35, 1],
+        colors: [C.top, C.bottom],
+      ),
+    ),
+    child: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(28, 24, 28, 20),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
                 Flexible(
-                    child: Text(title,
-                        overflow: TextOverflow.ellipsis, style: outfit(13, ls: 2.6))),
+                  child: Text(
+                    title,
+                    overflow: TextOverflow.ellipsis,
+                    style: outfit(13, ls: 2.6),
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Text(right, style: outfit(13, color: C.mute, ls: 1)),
-              ]),
-              Expanded(child: body),
-              if (action != null) ...[action!, const SizedBox(height: 14)],
-              if (dock != null)
-                Dock(active: dock!, activeLabel: dockLabel, onActiveTap: onDockActive),
-            ]),
-          ),
+              ],
+            ),
+            Expanded(child: body),
+            if (action != null) ...[action!, const SizedBox(height: 14)],
+            if (dock != null)
+              Dock(
+                active: dock!,
+                activeLabel: dockLabel,
+                onActiveTap: onDockActive,
+              ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class Dock extends StatelessWidget {
   final Section active;
   final String? activeLabel;
   final VoidCallback? onActiveTap;
-  const Dock({super.key, required this.active, this.activeLabel, this.onActiveTap});
+  const Dock({
+    super.key,
+    required this.active,
+    this.activeLabel,
+    this.onActiveTap,
+  });
   static const _icons = {
     Section.sport: Icons.directions_run,
     Section.cibo: Icons.restaurant,
@@ -222,37 +268,49 @@ class Dock extends StatelessWidget {
   };
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      for (final s in Section.values)
-        s == active
-            ? GestureDetector(
-                onTap: onActiveTap,
-                child: Container(
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                    color: C.dark, borderRadius: BorderRadius.circular(20)),
-                child: Row(children: [
-                  Icon(_icons[s], size: 18, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Text(activeLabel ?? _names[s]!,
-                      style: outfit(13, color: Colors.white)),
-                ]),
-              ))
-            : GestureDetector(
-                onTap: () {
-                  currentSection.value = s;
-                  Navigator.of(context).popUntil((r) => r.isFirst);
-                },
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration:
-                      const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-                  child: Icon(_icons[s], size: 18, color: C.ink),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final s in Section.values)
+          s == active
+              ? GestureDetector(
+                  onTap: onActiveTap,
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: C.dark,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(_icons[s], size: 18, color: Colors.white),
+                        const SizedBox(width: 8),
+                        Text(
+                          activeLabel ?? _names[s]!,
+                          style: outfit(13, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : GestureDetector(
+                  onTap: () {
+                    currentSection.value = s;
+                    Navigator.of(context).popUntil((r) => r.isFirst);
+                  },
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: C.chip,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(_icons[s], size: 18, color: C.ink),
+                  ),
                 ),
-              ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -261,31 +319,42 @@ class StatRow extends StatelessWidget {
   final List<(String, String)> items; // (etichetta, valore)
   final bool dotValue;
   final double valueSize;
-  const StatRow(this.items, {super.key, this.dotValue = false, this.valueSize = 18});
+  const StatRow(
+    this.items, {
+    super.key,
+    this.dotValue = false,
+    this.valueSize = 18,
+  });
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .35),
-          border: const Border.symmetric(horizontal: BorderSide(color: C.line)),
-        ),
-        child: IntrinsicHeight(
-          child: Row(children: [
-            for (var i = 0; i < items.length; i++) ...[
-              Expanded(
-                child: Column(children: [
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .35),
+      border: const Border.symmetric(horizontal: BorderSide(color: C.line)),
+    ),
+    child: IntrinsicHeight(
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            Expanded(
+              child: Column(
+                children: [
                   Text(items[i].$1, style: outfit(11, color: C.mute)),
                   const SizedBox(height: 3),
-                  Text(items[i].$2,
-                      style: dotValue ? ndot(valueSize) : outfit(valueSize)),
-                ]),
+                  Text(
+                    items[i].$2,
+                    style: dotValue ? ndot(valueSize) : outfit(valueSize),
+                  ),
+                ],
               ),
-              if (i < items.length - 1)
-                const VerticalDivider(width: 1, color: C.line),
-            ]
-          ]),
-        ),
-      );
+            ),
+            if (i < items.length - 1)
+              const VerticalDivider(width: 1, color: C.line),
+          ],
+        ],
+      ),
+    ),
+  );
 }
 
 class Glass extends StatelessWidget {
@@ -293,22 +362,23 @@ class Glass extends StatelessWidget {
   final EdgeInsets padding;
   final double radius;
   final Color? ring;
-  const Glass(
-      {super.key,
-      required this.child,
-      this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      this.radius = 20,
-      this.ring});
+  const Glass({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    this.radius = 20,
+    this.ring,
+  });
   @override
   Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: ring != null ? .85 : .6),
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: ring ?? C.line, width: ring != null ? 1.5 : 1),
-        ),
-        child: child,
-      );
+    padding: padding,
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: ring != null ? .85 : .6),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: ring ?? C.line, width: ring != null ? 1.5 : 1),
+    ),
+    child: child,
+  );
 }
 
 class Bar extends StatelessWidget {
@@ -318,14 +388,17 @@ class Bar extends StatelessWidget {
   const Bar(this.fraction, {super.key, this.height = 6, this.color = C.accent});
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(height),
-        child: Stack(children: [
-          Container(height: height, color: C.line),
-          FractionallySizedBox(
-              widthFactor: fraction.clamp(0, 1),
-              child: Container(height: height, color: color)),
-        ]),
-      );
+    borderRadius: BorderRadius.circular(height),
+    child: Stack(
+      children: [
+        Container(height: height, color: C.line),
+        FractionallySizedBox(
+          widthFactor: fraction.clamp(0, 1),
+          child: Container(height: height, color: color),
+        ),
+      ],
+    ),
+  );
 }
 
 class Tag extends StatelessWidget {
@@ -335,11 +408,13 @@ class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, this.dark = false, this.bg});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-            color: dark ? C.dark : (bg ?? C.chip), borderRadius: BorderRadius.circular(18)),
-        child: Text(text, style: outfit(12, color: dark ? Colors.white : C.ink)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+    decoration: BoxDecoration(
+      color: dark ? C.dark : (bg ?? C.chip),
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Text(text, style: outfit(12, color: dark ? Colors.white : C.ink)),
+  );
 }
 
 class PrimaryButton extends StatelessWidget {
@@ -349,23 +424,32 @@ class PrimaryButton extends StatelessWidget {
   const PrimaryButton(this.text, this.icon, {super.key, this.onTap});
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 54,
-          padding: const EdgeInsets.fromLTRB(30, 0, 22, 0),
-          decoration: BoxDecoration(
-              color: C.dark, borderRadius: BorderRadius.circular(27)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(text, style: outfit(15, color: Colors.white)),
-            const SizedBox(width: 14),
-            Icon(icon, size: 18, color: Colors.white),
-          ]),
-        ),
-      );
+    onTap: onTap,
+    child: Container(
+      height: 54,
+      padding: const EdgeInsets.fromLTRB(30, 0, 22, 0),
+      decoration: BoxDecoration(
+        color: C.dark,
+        borderRadius: BorderRadius.circular(27),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(text, style: outfit(15, color: Colors.white)),
+          const SizedBox(width: 14),
+          Icon(icon, size: 18, color: Colors.white),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Pallino blu accanto ai numeri grandi (vedi Sport e Peso).
 Widget accentDot({double size = 8, double top = 6}) => Padding(
-    padding: EdgeInsets.only(left: 6, top: top),
-    child: Container(
-        width: size, height: size, decoration: const BoxDecoration(color: C.accent, shape: BoxShape.circle)));
+  padding: EdgeInsets.only(left: 6, top: top),
+  child: Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(color: C.accent, shape: BoxShape.circle),
+  ),
+);

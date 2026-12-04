@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../data/store.dart';
 import '../theme.dart';
 import 'corsa.dart';
 import 'cibo.dart';
 import 'peso.dart';
+import 'quick_add.dart';
 import 'sistema.dart';
 import 'watch.dart';
 import 'watch2.dart';
@@ -238,10 +240,7 @@ class CiboPage extends StatelessWidget {
       );
   Widget _meal(BuildContext context, String n, int kcal, int goal, Color col) =>
       GestureDetector(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const CercaAlimentoPage()),
-        ),
+        onTap: () => showQuickAdd(context, n),
         child: Container(
           height: 62,
           margin: const EdgeInsets.only(bottom: 10),
@@ -309,7 +308,11 @@ class CiboPage extends StatelessWidget {
         ),
       );
   @override
-  Widget build(BuildContext context) => PhonePage(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
+  );
+  Widget _inner(BuildContext context) => PhonePage(
     title: 'CIBO',
     right: 'LUN 9 NOV',
     dock: Section.cibo,
@@ -324,16 +327,16 @@ class CiboPage extends StatelessWidget {
             children: [
               DotRing(
                 size: 160,
-                fraction: 972 / 1800,
+                fraction: store.kcalOn(store.today) / store.kcalCeiling,
                 dot: 2,
                 count: 48,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('972', style: ndot(42)),
+                    Text(fmtInt(store.kcalOn(store.today)), style: ndot(42)),
                     Text('KCAL', style: outfit(10, color: C.mute, ls: 1)),
                     Text(
-                      'SU 1.800 TOTALI',
+                      'SU ${fmtInt(store.kcalCeiling)} TOTALI',
                       style: outfit(9, color: C.mute, ls: .8),
                     ),
                   ],
@@ -345,17 +348,24 @@ class CiboPage extends StatelessWidget {
                 children: [
                   _macro(
                     'CARBOIDRATI',
-                    '108g',
-                    'su 220 g',
-                    108 / 220,
+                    '${store.sumOn(store.today, (m) => m.carbs).round()}g',
+                    'su ${store.carbsGoal.round()} g',
+                    store.sumOn(store.today, (m) => m.carbs) / store.carbsGoal,
                     C.accent,
                   ),
-                  _macro('PROTEINE', '58g', 'su 110 g', 58 / 110, C.accent2),
+                  _macro(
+                    'PROTEINE',
+                    '${store.sumOn(store.today, (m) => m.protein).round()}g',
+                    'su ${store.proteinGoal.round()} g',
+                    store.sumOn(store.today, (m) => m.protein) /
+                        store.proteinGoal,
+                    C.accent2,
+                  ),
                   _macro(
                     'GRASSI',
-                    '29g',
-                    'su 60 g',
-                    29 / 60,
+                    '${store.sumOn(store.today, (m) => m.fat).round()}g',
+                    'su ${store.fatGoal.round()} g',
+                    store.sumOn(store.today, (m) => m.fat) / store.fatGoal,
                     const Color(0xFFB9A8EE),
                   ),
                 ],
@@ -402,10 +412,19 @@ class CiboPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 14),
-        _meal(context, 'Colazione', 342, 450, const Color(0xFFE8C19A)),
-        _meal(context, 'Pranzo', 570, 630, const Color(0xFFE5A29B)),
-        _meal(context, 'Cena', 0, 540, const Color(0xFF9FCFB4)),
-        _meal(context, 'Merenda', 60, 180, const Color(0xFF9FCFB4)),
+        for (final (n, col) in [
+          ('Colazione', const Color(0xFFE8C19A)),
+          ('Pranzo', const Color(0xFFE5A29B)),
+          ('Cena', const Color(0xFF9FCFB4)),
+          ('Merenda', const Color(0xFF9FCFB4)),
+        ])
+          _meal(
+            context,
+            n,
+            store.kcalOn(store.today, n),
+            store.slotGoal(n),
+            col,
+          ),
       ],
     ),
   );
@@ -474,8 +493,22 @@ class PesoPage extends StatelessWidget {
       ],
     ),
   );
+  List<String> _dates() {
+    final w = store.weights.reversed.take(12).toList().reversed.toList();
+    if (w.isEmpty) return ['', '', ''];
+    return [
+      fmtShort(w.first.at),
+      fmtShort(w[w.length ~/ 2].at),
+      fmtShort(w.last.at),
+    ];
+  }
+
   @override
-  Widget build(BuildContext context) => PhonePage(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
+  );
+  Widget _inner(BuildContext context) => PhonePage(
     title: 'PESO',
     right: 'LUN 9',
     dock: Section.peso,
@@ -496,7 +529,7 @@ class PesoPage extends StatelessWidget {
             Text.rich(
               TextSpan(
                 children: [
-                  TextSpan(text: '110.5', style: ndot(80)),
+                  TextSpan(text: fmtKg(store.weightNow), style: ndot(80)),
                   TextSpan(text: '  kg', style: ndot(30)),
                 ],
               ),
@@ -505,12 +538,15 @@ class PesoPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        const Wrap(
+        Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            Tag('Ideale 85.0 kg'),
-            Tag('−25.5 kg dal peso ideale', bg: Color(0xFFDFE3FF)),
+            Tag('Ideale ${fmtKg(store.idealKg)} kg'),
+            Tag(
+              '${store.toIdeal >= 0 ? '−' : '+'}${fmtKg(store.toIdeal.abs())} kg dal peso ideale',
+              bg: const Color(0xFFDFE3FF),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -520,7 +556,7 @@ class PesoPage extends StatelessWidget {
           children: [
             for (final (t, pg) in <(String, Widget)>[
               ('Peso ideale', const PesoIdealePage()),
-              ('IMC 32.3', const ImcPage()),
+              ('IMC ${store.bmi.toStringAsFixed(1)}', const ImcPage()),
               ('Composizione', const ComposizionePage()),
               ('Età del corpo', const EtaCorpoPage()),
               ('Andamento', const AndamentoPesoPage()),
@@ -551,33 +587,28 @@ class PesoPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        const Spark([
-          114.8,
-          114.6,
-          114.4,
-          114.1,
-          113.8,
-          113,
-          112.8,
-          112,
-          111.5,
-          110.8,
-          110.7,
-          110.5,
-        ], height: 130),
+        Spark(
+          store.weights
+              .map((w) => w.kg)
+              .toList()
+              .reversed
+              .take(12)
+              .toList()
+              .reversed
+              .toList(),
+          height: 130,
+        ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            for (final t in ['17 ago', '28 set', '9 nov'])
-              Text(t, style: outfit(11, color: C.mute)),
+            for (final t in _dates()) Text(t, style: outfit(11, color: C.mute)),
           ],
         ),
         const SizedBox(height: 20),
         label('ULTIME MISURAZIONI · MI SCALE 2 SINCRONIZZATA', ls: 1.4),
         const SizedBox(height: 4),
-        _row('Lun 9 nov · 07:12', '110.5 kg'),
-        _row('Sab 7 nov · 07:30', '110.7 kg'),
-        _row('Gio 5 nov · 07:05', '110.8 kg', last: true),
+        for (final (i, w) in store.weights.reversed.take(3).toList().indexed)
+          _row(fmtWhen(w.at), '${fmtKg(w.kg)} kg', last: i == 2),
       ],
     ),
   );
@@ -724,7 +755,11 @@ class BenesserePage extends StatelessWidget {
 class UmorePage extends StatelessWidget {
   const UmorePage({super.key});
   @override
-  Widget build(BuildContext context) => PhonePage(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) => _inner(context),
+  );
+  Widget _inner(BuildContext context) => PhonePage(
     title: '',
     right: '',
     dock: Section.benessere,
@@ -736,7 +771,10 @@ class UmorePage extends StatelessWidget {
           top: 4,
           child: RotatedBox(
             quarterTurns: 1,
-            child: Text('SERENO', style: outfit(13, color: C.mute, ls: 4.5)),
+            child: Text(
+              (store.moodOn(store.today)?.label ?? '—').toUpperCase(),
+              style: outfit(13, color: C.mute, ls: 4.5),
+            ),
           ),
         ),
         ListView(
@@ -758,13 +796,13 @@ class UmorePage extends StatelessWidget {
               ('Obiettivi', '2 su 3'),
             ], valueSize: 15),
             const SizedBox(height: 16),
-            const Wrap(
+            Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                Tag('Grato'),
-                Tag('Motivato', dark: true),
-                Tag('Stanco'),
+                for (final f
+                    in store.moodOn(store.today)?.feelings ?? <String>[])
+                  Tag(f, dark: true),
               ],
             ),
             const SizedBox(height: 16),

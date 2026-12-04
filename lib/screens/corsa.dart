@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme.dart';
 import 'home.dart';
 
@@ -6,96 +7,137 @@ void _go(BuildContext c, Widget w) =>
     Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 
 Widget _title(String t, {double size = 44}) => Padding(
-    padding: const EdgeInsets.only(top: 24),
-    child: Text(t, style: outfit(size, w: FontWeight.w300, ls: -.4, h: 1.1)));
+  padding: const EdgeInsets.only(top: 24),
+  child: Text(t, style: outfit(size, w: FontWeight.w300, ls: -.4, h: 1.1)),
+);
 
 Widget _startRun(BuildContext c) => GestureDetector(
-      onTap: () => _go(c, const InCorsoPage()),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(color: C.dark, borderRadius: BorderRadius.circular(20)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.directions_run, size: 18, color: Colors.white),
-          const SizedBox(width: 8),
-          Text('Inizia corsa', style: outfit(13, color: Colors.white)),
-        ]),
-      ),
-    );
+  onTap: () => _go(c, const InCorsoPage()),
+  child: Container(
+    height: 40,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    decoration: BoxDecoration(
+      color: C.dark,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.directions_run, size: 18, color: Colors.white),
+        const SizedBox(width: 8),
+        Text('Inizia corsa', style: outfit(13, color: Colors.white)),
+      ],
+    ),
+  ),
+);
 
-Widget _tabs(BuildContext c, String active) => Row(children: [
-      for (final (n, w) in [
-        ('Gara', const GaraPage()),
-        ('Piano', const PianoPage()),
-        ('Storico', const StoricoPage()),
-        ('Totali', const TotaliPage()),
-      ]) ...[
-        GestureDetector(
-            onTap: n == active
-                ? null
-                : () => Navigator.of(c).pushReplacement(MaterialPageRoute(builder: (_) => w)),
-            child: Tag(n, dark: n == active)),
-        const SizedBox(width: 6),
-      ]
-    ]);
+Widget _tabs(BuildContext c, String active) => Row(
+  children: [
+    for (final (n, w) in [
+      ('Gara', const GaraPage()),
+      ('Piano', const PianoPage()),
+      ('Storico', const StoricoPage()),
+      ('Totali', const TotaliPage()),
+    ]) ...[
+      GestureDetector(
+        onTap: n == active
+            ? null
+            : () =>
+                  Navigator.of(c)
+                      .pushReplacement(MaterialPageRoute(builder: (_) => w)),
+        child: Tag(n, dark: n == active),
+      ),
+      const SizedBox(width: 6),
+    ],
+  ],
+);
 
 // ------------------------------------------------------------------ GARA
 class GaraPage extends StatelessWidget {
   const GaraPage({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PhonePage(
-          title: 'GARA',
-          right: 'MEZZA MARATONA',
-          dock: Section.sport,
-          dockLabel: 'Sport',
-          action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-          body: ListView(padding: EdgeInsets.zero, children: [
-            const SizedBox(height: 20),
-            Center(
-              child: Orb(
-                size: 210,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
+    body: PhonePage(
+      title: 'GARA',
+      right: 'MEZZA MARATONA',
+      dock: Section.sport,
+      dockLabel: 'Sport',
+      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const SizedBox(height: 20),
+          Center(
+            child: Orb(
+              size: 210,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text('20', style: ndot(76, ls: 3)),
                   label('GIORNI', color: C.ink, ls: 1.5),
-                ]),
+                ],
               ),
             ),
-            _title('Mezza maratona', size: 40),
-            const SizedBox(height: 8),
-            Text('Domenica 29 novembre · 21.1 km · data modificabile',
-                style: outfit(12, color: C.mute, h: 1.4)),
-            const SizedBox(height: 16),
-            const StatRow([('Distanza', '21.1 km'), ('Ritmo obiettivo', '5\'30"'), ('Tempo', '1:56')],
-                dotValue: true, valueSize: 22),
-            const SizedBox(height: 16),
-            label('PREPARAZIONE', ls: 1.5),
-            const SizedBox(height: 8),
-            const Bar(.62),
-            const SizedBox(height: 6),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('Corsa lunga più lunga: 14.2 km', style: outfit(11, color: C.mute)),
+          ),
+          _title('Mezza maratona', size: 40),
+          const SizedBox(height: 8),
+          Text(
+            'Domenica 29 novembre · 21.1 km · data modificabile',
+            style: outfit(12, color: C.mute, h: 1.4),
+          ),
+          const SizedBox(height: 16),
+          const StatRow(
+            [
+              ('Distanza', '21.1 km'),
+              ('Ritmo obiettivo', '5\'30"'),
+              ('Tempo', '1:56'),
+            ],
+            dotValue: true,
+            valueSize: 22,
+          ),
+          const SizedBox(height: 16),
+          label('PREPARAZIONE', ls: 1.5),
+          const SizedBox(height: 8),
+          const Bar(.62),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Corsa lunga più lunga: 14.2 km',
+                style: outfit(11, color: C.mute),
+              ),
               Text('62%', style: outfit(11, color: C.mute)),
-            ]),
-            const SizedBox(height: 14),
-            GestureDetector(
-              onTap: () => _go(context, const PianoPage()),
-              child: Glass(
-                child: Row(children: [
+            ],
+          ),
+          const SizedBox(height: 14),
+          GestureDetector(
+            onTap: () => _go(context, const PianoPage()),
+            child: Glass(
+              child: Row(
+                children: [
                   const Icon(Icons.directions_run, color: C.accent, size: 20),
                   const SizedBox(width: 12),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Prossima uscita', style: outfit(14)),
-                    Text('Mer 11 · 8 km facili · 5\'50"', style: outfit(11, color: C.mute)),
-                  ]),
-                ]),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Prossima uscita', style: outfit(14)),
+                      Text(
+                        'Mer 11 · 8 km facili · 5\'50"',
+                        style: outfit(11, color: C.mute),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 14),
-            _tabs(context, 'Gara'),
-          ]),
-        ),
-      );
+          ),
+          const SizedBox(height: 14),
+          _tabs(context, 'Gara'),
+        ],
+      ),
+    ),
+  );
 }
 
 // ----------------------------------------------------------------- PIANO
@@ -113,125 +155,194 @@ class PianoPage extends StatelessWidget {
   Widget _status(String s) {
     switch (s) {
       case 'done':
-        return _circle(C.chip, const Icon(Icons.check, size: 16, color: C.accent));
+        return _circle(
+          C.chip,
+          const Icon(Icons.check, size: 16, color: C.accent),
+        );
       case 'today':
-        return _circle(C.dark, const Icon(Icons.arrow_forward, size: 14, color: Colors.white));
+        return _circle(
+          C.dark,
+          const Icon(Icons.arrow_forward, size: 14, color: Colors.white),
+        );
       case 'race':
-        return _circle(C.accent, const Icon(Icons.check, size: 14, color: Colors.white));
+        return _circle(
+          C.accent,
+          const Icon(Icons.check, size: 14, color: Colors.white),
+        );
       default:
         return Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.line)));
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: C.line),
+          ),
+        );
     }
   }
 
-  Widget _circle(Color c, Widget i) =>
-      Container(width: 30, height: 30, decoration: BoxDecoration(color: c, shape: BoxShape.circle), child: i);
+  Widget _circle(Color c, Widget i) => Container(
+    width: 30,
+    height: 30,
+    decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+    child: i,
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PhonePage(
-          title: 'PIANO',
-          right: 'ULTIMI 7 GIORNI',
-          dock: Section.sport,
-          dockLabel: 'Sport',
-          action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-          body: ListView(padding: EdgeInsets.zero, children: [
-            _title('Verso\nla gara'),
-            const SizedBox(height: 8),
-            Text('Scarico negli ultimi giorni, poi ritmo gara. Indicativo: adattalo a te.',
-                style: outfit(12, color: C.mute, h: 1.4)),
-            for (final (d, t, s, st) in _days)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Glass(
-                  radius: 18,
-                  ring: (st == 'today' || st == 'race') ? C.accent : null,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  child: Row(children: [
-                    SizedBox(width: 56, child: Text(d, style: outfit(12, color: C.mute))),
+    body: PhonePage(
+      title: 'PIANO',
+      right: 'ULTIMI 7 GIORNI',
+      dock: Section.sport,
+      dockLabel: 'Sport',
+      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _title('Verso\nla gara'),
+          const SizedBox(height: 8),
+          Text(
+            'Scarico negli ultimi giorni, poi ritmo gara. Indicativo: adattalo a te.',
+            style: outfit(12, color: C.mute, h: 1.4),
+          ),
+          for (final (d, t, s, st) in _days)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Glass(
+                radius: 18,
+                ring: (st == 'today' || st == 'race') ? C.accent : null,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 56,
+                      child: Text(d, style: outfit(12, color: C.mute)),
+                    ),
                     Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(t, style: outfit(14)),
-                      Text(s, style: outfit(11, color: C.mute)),
-                    ])),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(t, style: outfit(14)),
+                          Text(s, style: outfit(11, color: C.mute)),
+                        ],
+                      ),
+                    ),
                     _status(st),
-                  ]),
+                  ],
                 ),
               ),
-            const SizedBox(height: 14),
-            _tabs(context, 'Piano'),
-          ]),
-        ),
-      );
+            ),
+          const SizedBox(height: 14),
+          _tabs(context, 'Piano'),
+        ],
+      ),
+    ),
+  );
 }
 
 // --------------------------------------------------------------- STORICO
 class StoricoPage extends StatelessWidget {
   const StoricoPage({super.key});
   Widget _pr(String k, String v) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-              color: C.glass, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line)),
-          child: Column(children: [
-            Text(k, style: outfit(11, color: C.mute)),
-            const SizedBox(height: 4),
-            Text(v, style: ndot(20)),
-          ]),
-        ),
-      );
+    child: Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: C.glass,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: C.line),
+      ),
+      child: Column(
+        children: [
+          Text(k, style: outfit(11, color: C.mute)),
+          const SizedBox(height: 4),
+          Text(v, style: ndot(20)),
+        ],
+      ),
+    ),
+  );
   Widget _run(String d, String sub, String km, {bool pr = false}) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text(d, style: outfit(14)),
-              if (pr) ...[
-                const SizedBox(width: 8),
-                Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: C.chip, borderRadius: BorderRadius.circular(10)),
-                    child: Text('PR', style: outfit(10, color: C.accent))),
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: C.line)),
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(d, style: outfit(14)),
+                if (pr) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: C.chip,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('PR', style: outfit(10, color: C.accent)),
+                  ),
+                ],
               ],
-            ]),
+            ),
             Text(sub, style: outfit(11, color: C.mute)),
-          ]),
-          Text.rich(TextSpan(children: [
-            TextSpan(text: km, style: ndot(26)),
-            TextSpan(text: ' km', style: outfit(12)),
-          ])),
-        ]),
-      );
+          ],
+        ),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: km, style: ndot(26)),
+              TextSpan(text: ' km', style: outfit(12)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PhonePage(
-          title: 'STORICO',
-          right: 'CORSE',
-          dock: Section.sport,
-          dockLabel: 'Sport',
-          action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-          body: ListView(padding: EdgeInsets.zero, children: [
-            _title('Le tue\ncorse'),
-            const SizedBox(height: 16),
-            label('RECORD PERSONALI', ls: 1.5),
-            const SizedBox(height: 8),
-            Row(children: [_pr('5 km', '26:12'), _pr('10 km', '54:20'), _pr('Più lunga', '14.2 km')]),
-            const SizedBox(height: 18),
-            label('ULTIME', ls: 1.5),
-            _run('Lun 9 nov', '32:14 · 5\'21"/km', '6.02'),
-            _run('Mar 3 nov', '59:40 · 5\'24"/km', '11.02', pr: true),
-            _run('Dom 1 nov', '46:10 · 5\'30"/km', '8.40'),
-            _run('Gio 29 ott', '27:05 · 5\'18"/km', '5.10'),
-            _run('Dom 25 ott', '1:19:40 · 5\'37"/km', '14.20', pr: true),
-            const SizedBox(height: 14),
-            _tabs(context, 'Storico'),
-          ]),
-        ),
-      );
+    body: PhonePage(
+      title: 'STORICO',
+      right: 'CORSE',
+      dock: Section.sport,
+      dockLabel: 'Sport',
+      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _title('Le tue\ncorse'),
+          const SizedBox(height: 16),
+          label('RECORD PERSONALI', ls: 1.5),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _pr('5 km', '26:12'),
+              _pr('10 km', '54:20'),
+              _pr('Più lunga', '14.2 km'),
+            ],
+          ),
+          const SizedBox(height: 18),
+          label('ULTIME', ls: 1.5),
+          _run('Lun 9 nov', '32:14 · 5\'21"/km', '6.02'),
+          _run('Mar 3 nov', '59:40 · 5\'24"/km', '11.02', pr: true),
+          _run('Dom 1 nov', '46:10 · 5\'30"/km', '8.40'),
+          _run('Gio 29 ott', '27:05 · 5\'18"/km', '5.10'),
+          _run('Dom 25 ott', '1:19:40 · 5\'37"/km', '14.20', pr: true),
+          const SizedBox(height: 14),
+          _tabs(context, 'Storico'),
+        ],
+      ),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------- TOTALI
@@ -245,26 +356,39 @@ class _TotaliPageState extends State<TotaliPage> {
   bool week = true;
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PhonePage(
-          title: 'TOTALI',
-          right: 'KM CORSI',
-          dock: Section.sport,
-          dockLabel: 'Sport',
-          action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-          body: ListView(padding: EdgeInsets.zero, children: [
-            _title('Questa\nsettimana', size: 40),
-            const SizedBox(height: 16),
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '17.4', style: ndot(84, ls: 3)),
-              TextSpan(text: ' km', style: ndot(26)),
-            ])),
-            const SizedBox(height: 8),
-            Text('3 uscite · +2.1 km rispetto alla scorsa', style: outfit(12, color: C.mute)),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: C.chip, borderRadius: BorderRadius.circular(22)),
-              child: Row(children: [
+    body: PhonePage(
+      title: 'TOTALI',
+      right: 'KM CORSI',
+      dock: Section.sport,
+      dockLabel: 'Sport',
+      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _title('Questa\nsettimana', size: 40),
+          const SizedBox(height: 16),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '17.4', style: ndot(84, ls: 3)),
+                TextSpan(text: ' km', style: ndot(26)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '3 uscite · +2.1 km rispetto alla scorsa',
+            style: outfit(12, color: C.mute),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: C.chip,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
                 for (final (n, w) in [('Settimana', true), ('Mese', false)])
                   Expanded(
                     child: GestureDetector(
@@ -272,104 +396,155 @@ class _TotaliPageState extends State<TotaliPage> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: BoxDecoration(
-                            color: week == w ? C.dark : null, borderRadius: BorderRadius.circular(18)),
+                          color: week == w ? C.dark : null,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
                         child: Center(
-                            child: Text(n,
-                                style: outfit(13, color: week == w ? Colors.white : C.ink))),
+                          child: Text(
+                            n,
+                            style: outfit(
+                              13,
+                              color: week == w ? Colors.white : C.ink,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-              ]),
+              ],
             ),
-            const SizedBox(height: 18),
-            label('ULTIME 8 SETTIMANE · KM', ls: 1.5),
-            const SizedBox(height: 10),
-            const Bars([.47, .65, .53, .88, .79, 1, .85, .59],
-                ['W38', 'W39', 'W40', 'W41', 'W42', 'W43', 'W44', 'W45'],
-                highlight: 7, height: 110),
-            const SizedBox(height: 18),
-            const StatRow([('Uscite', '3'), ('Ritmo medio', '5\'27"'), ('Più lunga', '11.0')],
-                dotValue: true, valueSize: 20),
-            const SizedBox(height: 14),
-            Glass(
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  label('NOVEMBRE', ls: 1.4),
-                  Text('23.4 km', style: ndot(30)),
-                ]),
+          ),
+          const SizedBox(height: 18),
+          label('ULTIME 8 SETTIMANE · KM', ls: 1.5),
+          const SizedBox(height: 10),
+          const Bars(
+            [.47, .65, .53, .88, .79, 1, .85, .59],
+            ['W38', 'W39', 'W40', 'W41', 'W42', 'W43', 'W44', 'W45'],
+            highlight: 7,
+            height: 110,
+          ),
+          const SizedBox(height: 18),
+          const StatRow(
+            [('Uscite', '3'), ('Ritmo medio', '5\'27"'), ('Più lunga', '11.0')],
+            dotValue: true,
+            valueSize: 20,
+          ),
+          const SizedBox(height: 14),
+          Glass(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    label('NOVEMBRE', ls: 1.4),
+                    Text('23.4 km', style: ndot(30)),
+                  ],
+                ),
                 Text('9 giorni · 4 uscite', style: outfit(12, color: C.mute)),
-              ]),
+              ],
             ),
-            const SizedBox(height: 14),
-            _tabs(context, 'Totali'),
-          ]),
-        ),
-      );
+          ),
+          const SizedBox(height: 14),
+          _tabs(context, 'Totali'),
+        ],
+      ),
+    ),
+  );
 }
 
 // -------------------------------------------------------------- IN CORSO
 class InCorsoPage extends StatelessWidget {
   const InCorsoPage({super.key});
   Widget _round(IconData i) => Container(
-      width: 54,
-      height: 54,
-      decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-      child: Icon(i, size: 20));
+    width: 54,
+    height: 54,
+    decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
+    child: Icon(i, size: 20),
+  );
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PhonePage(
-          title: 'CORSA · IN CORSO',
-          right: '● GPS',
-          body: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const SizedBox(height: 30),
-            Center(
-              child: Orb(
-                size: 240,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
+    body: PhonePage(
+      title: 'CORSA · IN CORSO',
+      right: '● GPS',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 30),
+          Center(
+            child: Orb(
+              size: 240,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text('00:32:14', style: ndot(40)),
                   label('TEMPO', color: C.ink, ls: 1.5),
-                ]),
+                ],
               ),
             ),
-            const SizedBox(height: 22),
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '6.02', style: ndot(84)),
-              TextSpan(text: ' km', style: ndot(26)),
-            ])),
-            const SizedBox(height: 8),
-            label('LUNEDÌ 9 NOVEMBRE · OnePlus Watch 3', size: 12, ls: 1.4),
-            const SizedBox(height: 18),
-            const StatRow([('Ritmo', '5\'21"/km'), ('FC', '158 bpm'), ('Cadenza', '178 ppm')],
-                valueSize: 19),
-            const SizedBox(height: 16),
-            Row(children: [
+          ),
+          const SizedBox(height: 22),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '6.02', style: ndot(84)),
+                TextSpan(text: ' km', style: ndot(26)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          label('LUNEDÌ 9 NOVEMBRE · OnePlus Watch 3', size: 12, ls: 1.4),
+          const SizedBox(height: 18),
+          const StatRow([
+            ('Ritmo', '5\'21"/km'),
+            ('FC', '158 bpm'),
+            ('Cadenza', '178 ppm'),
+          ], valueSize: 19),
+          const SizedBox(height: 16),
+          Row(
+            children: [
               for (var i = 0; i < 5; i++) ...[
                 Expanded(
-                    child: Container(
-                        height: 6,
-                        decoration: BoxDecoration(
-                            color: i == 2 ? C.accent : C.line, borderRadius: BorderRadius.circular(3)))),
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i == 2 ? C.accent : C.line,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
                 if (i < 4) const SizedBox(width: 4),
-              ]
-            ]),
-            const SizedBox(height: 6),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Text('ZONA 3 · RESISTENZA', style: outfit(11, color: C.mute)),
               Text('139–160 bpm', style: outfit(11, color: C.mute)),
-            ]),
-            const Spacer(),
-            Row(children: [
+            ],
+          ),
+          const Spacer(),
+          Row(
+            children: [
               Expanded(
                 child: GestureDetector(
                   onTap: () => _go(context, const RiepilogoPage()),
                   child: Container(
                     height: 54,
-                    decoration: BoxDecoration(color: C.dark, borderRadius: BorderRadius.circular(27)),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Text('Pausa', style: outfit(15, color: Colors.white)),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.pause, size: 18, color: Colors.white),
-                    ]),
+                    decoration: BoxDecoration(
+                      color: C.dark,
+                      borderRadius: BorderRadius.circular(27),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text('Pausa', style: outfit(15, color: Colors.white)),
+                        const SizedBox(width: 12),
+                        const Icon(Icons.pause, size: 18, color: Colors.white),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -377,10 +552,12 @@ class InCorsoPage extends StatelessWidget {
               _round(Icons.flag_outlined),
               const SizedBox(width: 10),
               _round(Icons.lock_outline),
-            ]),
-          ]),
-        ),
-      );
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 // -------------------------------------------------------------- RIEPILOGO
@@ -395,56 +572,102 @@ class RiepilogoPage extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PhonePage(
-          title: 'RIEPILOGO',
-          right: 'CORSA OUTDOOR',
-          action: Row(children: [
-            const Expanded(
-                child: _Wide('Condividi attività', Icons.share_outlined)),
-            const SizedBox(width: 10),
-            Container(
-                width: 54,
-                height: 54,
-                decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-                child: const Icon(Icons.download, size: 20)),
-          ]),
-          body: ListView(padding: EdgeInsets.zero, children: [
-            const SizedBox(height: 16),
-            const Center(child: Orb(size: 200)),
-            const SizedBox(height: 12),
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '11.02', style: ndot(76)),
-              TextSpan(text: ' km', style: ndot(26)),
-            ])),
-            const SizedBox(height: 8),
-            label('MARTEDÌ 3 NOVEMBRE · 06:39 · OnePlus Watch 3', size: 12, ls: 1.4),
-            const SizedBox(height: 14),
-            const StatRow([('Durata', '59:40'), ('Ritmo', '5\'24"'), ('FC media', '160'), ('Kcal', '829')],
-                valueSize: 17),
-            const SizedBox(height: 14),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+    body: PhonePage(
+      title: 'RIEPILOGO',
+      right: 'CORSA OUTDOOR',
+      action: Row(
+        children: [
+          const Expanded(
+            child: _Wide('Condividi attività', Icons.share_outlined),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            width: 54,
+            height: 54,
+            decoration: const BoxDecoration(
+              color: C.chip,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.download, size: 20),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const SizedBox(height: 16),
+          const Center(child: Orb(size: 200)),
+          const SizedBox(height: 12),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '11.02', style: ndot(76)),
+                TextSpan(text: ' km', style: ndot(26)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          label(
+            'MARTEDÌ 3 NOVEMBRE · 06:39 · OnePlus Watch 3',
+            size: 12,
+            ls: 1.4,
+          ),
+          const SizedBox(height: 14),
+          const StatRow([
+            ('Durata', '59:40'),
+            ('Ritmo', '5\'24"'),
+            ('FC media', '160'),
+            ('Kcal', '829'),
+          ], valueSize: 17),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               label('RITMO PER KM', ls: 1.5),
               label('MEDIA 5\'24"', ls: 1.5),
-            ]),
-            const SizedBox(height: 8),
-            const Bars([.33, .64, .57, .78, .74, .88, .96, .88, 1, .82],
-                ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
-                highlight: 8, height: 90),
-            const SizedBox(height: 14),
-            label('ZONE DI FREQUENZA CARDIACA', ls: 1.5),
-            const SizedBox(height: 8),
-            for (final (n, f, p) in _zones)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: Row(children: [
-                  SizedBox(width: 108, child: Text(n, style: outfit(12, color: C.mute))),
-                  Expanded(child: Bar(f, height: 4, color: f == 1.0 ? C.accent : C.accent2)),
-                  SizedBox(width: 34, child: Text(p, textAlign: TextAlign.right, style: outfit(12))),
-                ]),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Bars(
+            [.33, .64, .57, .78, .74, .88, .96, .88, 1, .82],
+            ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+            highlight: 8,
+            height: 90,
+          ),
+          const SizedBox(height: 14),
+          label('ZONE DI FREQUENZA CARDIACA', ls: 1.5),
+          const SizedBox(height: 8),
+          for (final (n, f, p) in _zones)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 108,
+                    child: Text(n, style: outfit(12, color: C.mute)),
+                  ),
+                  Expanded(
+                    child: Bar(
+                      f,
+                      height: 4,
+                      color: f == 1.0 ? C.accent : C.accent2,
+                    ),
+                  ),
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      p,
+                      textAlign: TextAlign.right,
+                      style: outfit(12),
+                    ),
+                  ),
+                ],
               ),
-          ]),
-        ),
-      );
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Wide extends StatelessWidget {
@@ -453,12 +676,18 @@ class _Wide extends StatelessWidget {
   const _Wide(this.t, this.i);
   @override
   Widget build(BuildContext context) => Container(
-        height: 54,
-        decoration: BoxDecoration(color: C.dark, borderRadius: BorderRadius.circular(27)),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(t, style: outfit(15, color: Colors.white)),
-          const SizedBox(width: 12),
-          Icon(i, size: 18, color: Colors.white),
-        ]),
-      );
+    height: 54,
+    decoration: BoxDecoration(
+      color: C.dark,
+      borderRadius: BorderRadius.circular(27),
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(t, style: outfit(15, color: Colors.white)),
+        const SizedBox(width: 12),
+        Icon(i, size: 18, color: Colors.white),
+      ],
+    ),
+  );
 }

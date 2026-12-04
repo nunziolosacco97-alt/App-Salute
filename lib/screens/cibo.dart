@@ -336,9 +336,12 @@ class SchedaProdottoPage extends StatelessWidget {
 class WideButton extends StatelessWidget {
   final String text;
   final IconData icon;
-  const WideButton(this.text, this.icon);
+  final VoidCallback? onTap;
+  const WideButton(this.text, this.icon, {this.onTap});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => GestureDetector(
+      onTap: onTap,
+      child: Container(
         height: 54,
         padding: const EdgeInsets.symmetric(horizontal: 22),
         decoration:
@@ -348,7 +351,7 @@ class WideButton extends StatelessWidget {
           const SizedBox(width: 12),
           Icon(icon, size: 18, color: Colors.white),
         ]),
-      );
+      ));
 }
 
 // ------------------------------------------------------------ ANALISI PIATTO

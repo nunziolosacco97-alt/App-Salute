@@ -3,6 +3,7 @@ import '../theme.dart';
 import 'corsa.dart';
 import 'cibo.dart';
 import 'peso.dart';
+import 'sistema.dart';
 import 'benessere.dart';
 
 /// Linea con punti, normalizzata sui valori (0 = basso, 1 = alto).
@@ -396,6 +397,11 @@ class BenesserePage extends StatelessWidget {
               ('Riepilogo', const RiepilogoSettimanaPage()),
               ('Mese', const RiepilogoMesePage()),
               ('Umore', const UmorePage()),
+              ('Impostazioni', const ImpostazioniPage()),
+              ('Primo avvio', const PrimoAvvioPage()),
+              ('Orologio off', const OrologioNonCollegatoPage()),
+              ('Permessi', const PermessiMancantiPage()),
+              ('Offline', const OfflinePage()),
             ])
               GestureDetector(
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => pg)),

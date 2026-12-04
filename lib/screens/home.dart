@@ -641,19 +641,21 @@ class PesoPage extends StatelessWidget {
 // ----------------------------------------------------------- BENESSERE
 class BenesserePage extends StatelessWidget {
   const BenesserePage({super.key});
-  Widget _check({bool ok = true}) => Container(
+  Widget _check({bool ok = true, bool none = false}) => Container(
     width: 30,
     height: 30,
     decoration: BoxDecoration(
-      color: ok ? C.chip : C.badBg,
+      color: (ok || none) ? C.chip : C.badBg,
       shape: BoxShape.circle,
-      border: ok ? null : Border.all(color: const Color(0xFFE2655C)),
+      border: (ok || none) ? null : Border.all(color: const Color(0xFFE2655C)),
     ),
-    child: Icon(
-      ok ? Icons.check : Icons.close,
-      size: 14,
-      color: ok ? C.accent : C.bad,
-    ),
+    child: none
+        ? null
+        : Icon(
+            ok ? Icons.check : Icons.close,
+            size: 14,
+            color: ok ? C.accent : C.bad,
+          ),
   );
   Widget _line(String t, String sub, String v, {bool ok = true}) => Container(
     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -735,7 +737,10 @@ class BenesserePage extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             for (final d in store.weekOf(DateTime.now()))
-              _check(ok: store.stepsGoalMet(d)),
+              _check(
+                ok: store.stepsGoalMet(d),
+                none: d.isAfter(DateTime.now()),
+              ),
           ],
         ),
         const SizedBox(height: 4),

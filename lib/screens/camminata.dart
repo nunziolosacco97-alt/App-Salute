@@ -270,16 +270,21 @@ class RiepilogoCamminataPage extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Glass(
-            child: Row(
+            child: Column(
               children: [
-                _stat('Durata', fmtDur(w.seconds), size: 19),
-                _stat(
-                  'Passi',
-                  w.steps == null ? '—' : fmtInt(w.steps!),
-                  size: 19,
+                Row(
+                  children: [
+                    _stat('Durata', fmtDur(w.seconds)),
+                    _stat('Passi', w.steps == null ? '—' : fmtInt(w.steps!)),
+                  ],
                 ),
-                _stat('FC media', w.avgHr?.toString() ?? '—', size: 19),
-                _stat('Kcal', w.kcal?.toString() ?? '—', size: 19),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    _stat('FC media', w.avgHr?.toString() ?? '—'),
+                    _stat('Kcal', w.kcal?.toString() ?? '—'),
+                  ],
+                ),
               ],
             ),
           ),

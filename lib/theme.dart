@@ -227,7 +227,7 @@ class PhonePage extends StatelessWidget {
                 Text(right, style: outfit(13, color: C.mute, ls: 1)),
               ],
             ),
-            Expanded(child: body),
+            Expanded(child: Entrance(child: body)),
             if (action != null) ...[action!, const SizedBox(height: 14)],
             if (dock != null)
               Dock(
@@ -294,7 +294,7 @@ class Dock extends StatelessWidget {
                     ),
                   ),
                 )
-              : GestureDetector(
+              : _Press(
                   onTap: () {
                     currentSection.value = s;
                     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -453,3 +453,75 @@ Widget accentDot({double size = 8, double top = 6}) => Padding(
     decoration: const BoxDecoration(color: C.accent, shape: BoxShape.circle),
   ),
 );
+
+/// Il contenuto entra con una dissolvenza e una piccola salita.
+class Entrance extends StatelessWidget {
+  final Widget child;
+  const Entrance({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: const Duration(milliseconds: 450),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, child) => Opacity(
+      opacity: v,
+      child: Transform.translate(offset: Offset(0, 22 * (1 - v)), child: child),
+    ),
+    child: child,
+  );
+}
+
+/// Tocco con rimpicciolimento, per i pulsanti tondi.
+class _Press extends StatefulWidget {
+  final VoidCallback onTap;
+  final Widget child;
+  const _Press({required this.onTap, required this.child});
+  @override
+  State<_Press> createState() => _PressState();
+}
+
+class _PressState extends State<_Press> {
+  bool down = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTapDown: (_) => setState(() => down = true),
+    onTapCancel: () => setState(() => down = false),
+    onTapUp: (_) => setState(() => down = false),
+    onTap: widget.onTap,
+    child: AnimatedScale(
+      scale: down ? .85 : 1,
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Transizione tra pagine: entra da destra con dissolvenza.
+class SlideFadeTransitions extends PageTransitionsBuilder {
+  const SlideFadeTransitions();
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(.07, 0),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}

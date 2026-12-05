@@ -4,6 +4,7 @@ import 'package:app_salute/screens/camminata.dart';
 import 'package:app_salute/screens/cibo.dart';
 import 'package:app_salute/screens/corsa.dart';
 import 'package:app_salute/screens/home.dart';
+import 'package:app_salute/theme.dart';
 import 'package:app_salute/screens/sistema.dart';
 import 'package:app_salute/screens/peso.dart';
 import 'package:flutter/foundation.dart';
@@ -189,6 +190,26 @@ void main() {
     store.importJson(json, save: false);
     expect(store.walks.length, 1);
     expect(store.walks.first.steps, 5140);
+  });
+
+  testWidgets('il cambio scheda anima e arriva alla sezione scelta', (t) async {
+    ignoreOverflow();
+    t.view.physicalSize = const Size(390, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    currentSection.value = Section.sport;
+    await t.pumpWidget(const AppSalute());
+    await t.pump();
+    expect(find.byType(SportPage), findsOneWidget);
+    await t.tap(find.byIcon(Icons.restaurant).first);
+    await t.pump(const Duration(milliseconds: 120));
+    // a metà transizione le due sezioni sono insieme sullo schermo
+    expect(find.byType(CiboPage), findsOneWidget);
+    expect(find.byType(SportPage), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(find.byType(SportPage), findsNothing);
+    expect(find.byType(CiboPage), findsOneWidget);
+    currentSection.value = Section.sport;
   });
 }
 

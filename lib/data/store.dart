@@ -48,6 +48,43 @@ class RunEntry {
   );
 }
 
+/// Una camminata registrata dall'orologio (Health Connect).
+class WalkEntry {
+  final DateTime at;
+  final double km;
+  final int seconds;
+  final int? steps, avgHr, kcal;
+  final String source;
+  const WalkEntry(
+    this.at,
+    this.km,
+    this.seconds, {
+    this.steps,
+    this.avgHr,
+    this.kcal,
+    this.source = 'OnePlus Watch 3',
+  });
+  double get paceMinKm => km <= 0 ? 0 : seconds / 60 / km;
+  Map<String, dynamic> toJson() => {
+    'at': at.toIso8601String(),
+    'km': km,
+    's': seconds,
+    'steps': steps,
+    'hr': avgHr,
+    'kcal': kcal,
+    'src': source,
+  };
+  factory WalkEntry.fromJson(Map<String, dynamic> j) => WalkEntry(
+    DateTime.parse(j['at']),
+    (j['km'] as num).toDouble(),
+    j['s'],
+    steps: j['steps'],
+    avgHr: j['hr'],
+    kcal: j['kcal'],
+    source: j['src'] ?? '',
+  );
+}
+
 class MealEntry {
   final DateTime at;
   final String slot; // Colazione, Pranzo, Cena, Merenda
@@ -182,6 +219,7 @@ class Store extends ChangeNotifier {
   final List<MoodEntry> moods = [];
   final Map<String, int> steps = {};
   final List<RunEntry> runs = [];
+  final List<WalkEntry> walks = [];
   final List<Goal> goals = [];
 
   DateTime get today => DateTime.now();
@@ -371,6 +409,16 @@ class Store extends ChangeNotifier {
     return true;
   }
 
+  bool addWalk(WalkEntry w) {
+    if (walks.any((x) => x.at.difference(w.at).inMinutes.abs() < 2)) {
+      return false;
+    }
+    walks.add(w);
+    walks.sort((a, b) => b.at.compareTo(a.at));
+    _changed();
+    return true;
+  }
+
   /// Corsa importata o registrata: salta i duplicati (stesso inizio).
   bool addRun(RunEntry r) {
     if (runs.any((x) => x.at.difference(r.at).inMinutes.abs() < 2)) {
@@ -412,6 +460,7 @@ class Store extends ChangeNotifier {
     steps.clear();
     goals.clear();
     runs.clear();
+    walks.clear();
     demo = false;
     _changed();
   }
@@ -436,6 +485,7 @@ class Store extends ChangeNotifier {
     'steps': steps,
     'goals': goals.map((e) => e.toJson()).toList(),
     'runs': runs.map((e) => e.toJson()).toList(),
+    'walks': walks.map((e) => e.toJson()).toList(),
   };
 
   Future<void> _save() async {
@@ -506,6 +556,9 @@ class Store extends ChangeNotifier {
     steps
       ..clear()
       ..addAll(st);
+    walks
+      ..clear()
+      ..addAll(((j['walks'] ?? []) as List).map((e) => WalkEntry.fromJson(e)));
     runs
       ..clear()
       ..addAll(((j['runs'] ?? []) as List).map((e) => RunEntry.fromJson(e)));
@@ -661,6 +714,27 @@ class Store extends ChangeNotifier {
       ),
     ]);
     steps[dayKey(d0)] = 7842;
+    walks
+      ..add(
+        WalkEntry(
+          DateTime(d0.year, d0.month, d0.day, 17, 42),
+          3.84,
+          2300,
+          steps: 5140,
+          avgHr: 108,
+          kcal: 196,
+        ),
+      )
+      ..add(
+        WalkEntry(
+          DateTime(d0.year, d0.month, d0.day - 1, 12, 10),
+          2.31,
+          1450,
+          steps: 3120,
+          avgHr: 104,
+          kcal: 120,
+        ),
+      );
     for (final (daysAgo, km, sec, hr) in [
       (2, 6.02, 1934, 158),
       (8, 11.02, 3580, 162),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/store.dart';
 import '../theme.dart';
 import 'cibo.dart';
 
@@ -33,12 +34,12 @@ Widget _big(String v, String unit, double size, {Color color = C.ink}) =>
       ),
     );
 
-Widget _stat(String l, String v) => Expanded(
+Widget _stat(String l, String v, {double size = 26}) => Expanded(
   child: Column(
     children: [
       label(l, size: 11, ls: 1.3),
       const SizedBox(height: 4),
-      Text(v, style: ndot(26, ls: 1)),
+      Text(v, style: ndot(size, ls: 1)),
     ],
   ),
 );
@@ -121,161 +122,208 @@ class ObiettivoPassiPage extends StatelessWidget {
 }
 
 // ------------------------------------------------------------ CAMMINATA RILEVATA
-class CamminataRilevataPage extends StatelessWidget {
-  const CamminataRilevataPage({super.key});
-  @override
-  Widget build(BuildContext context) => SubPage(
-    'CAMMINATA · RILEVATA',
-    '● GPS',
-    [
-      const SizedBox(height: 18),
-      Center(child: label('TEMPO', ls: 1.8)),
-      Center(child: Text('00:24:10', style: ndot(64, ls: 3))),
-      const SizedBox(height: 6),
-      Center(child: _big('2.31', 'km', 72)),
-      const SizedBox(height: 6),
-      Center(
-        child: Text(
-          'LUNEDÌ 9 NOVEMBRE · OnePlus Watch 3',
-          style: outfit(11, color: C.mute, ls: 1.2),
-        ),
-      ),
-      const SizedBox(height: 20),
-      Glass(
-        child: Row(
-          children: [
-            _stat('Passi', '3.120'),
-            _stat('Ritmo', "10'28\""),
-            _stat('FC', '104'),
-          ],
-        ),
-      ),
-      _sec('PASSI OGGI · OBIETTIVO 10.000'),
-      const Bar(1, height: 8),
+String _fmtPace(double m) {
+  if (m <= 0 || m > 40) return "--'--\"";
+  final mm = m.floor();
+  return "$mm'${((m - mm) * 60).round().toString().padLeft(2, '0')}\"";
+}
+
+String _clock(int sec) =>
+    '${(sec ~/ 3600).toString().padLeft(2, '0')}:'
+    '${((sec % 3600) ~/ 60).toString().padLeft(2, '0')}:'
+    '${(sec % 60).toString().padLeft(2, '0')}';
+
+Widget _empty(String t) => Padding(
+  padding: const EdgeInsets.only(top: 40),
+  child: Center(
+    child: Text(
+      t,
+      textAlign: TextAlign.center,
+      style: outfit(14, color: C.mute),
+    ),
+  ),
+);
+
+Widget _goalBar(DateTime d) {
+  final n = store.stepsOn(d);
+  final g = store.stepsGoal;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _sec('PASSI OGGI · OBIETTIVO ${fmtInt(g)}'),
+      Bar((n / g).clamp(0.0, 1.0), height: 8),
       const SizedBox(height: 8),
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('10.962 / 10.000', style: outfit(13)),
-          Text(
-            'OBIETTIVO RAGGIUNTO ✓',
-            style: outfit(11, color: C.accent, ls: 1.1),
-          ),
+          Text('${fmtInt(n)} / ${fmtInt(g)}', style: outfit(13)),
+          if (n >= g)
+            Text(
+              'OBIETTIVO RAGGIUNTO ✓',
+              style: outfit(11, color: C.accent, ls: 1.1),
+            ),
         ],
       ),
-      const SizedBox(height: 18),
-      Glass(
-        child: Row(
-          children: [
-            _circle(
-              const Icon(Icons.watch_outlined, size: 20, color: C.accent),
-              s: 42,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Registrata automaticamente', style: outfit(14)),
-                  const SizedBox(height: 2),
-                  Text(
-                    "Dall'orologio · non si avvia né si annulla",
-                    style: outfit(11, color: C.mute),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     ],
-    section: Section.movimento,
-    dockLabel: 'Storico',
   );
+}
+
+class CamminataRilevataPage extends StatelessWidget {
+  final WalkEntry? walk;
+  const CamminataRilevataPage({super.key, this.walk});
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: store, builder: (context, _) => _inner());
+
+  Widget _inner() {
+    final w = walk ?? (store.walks.isEmpty ? null : store.walks.first);
+    return SubPage(
+      'CAMMINATA · RILEVATA',
+      w == null ? 'NESSUNA' : '● OROLOGIO',
+      [
+        if (w == null)
+          _empty(
+            'Nessuna camminata ancora.\nL\'orologio le registra da solo: arrivano qui.',
+          )
+        else ...[
+          const SizedBox(height: 18),
+          Center(child: label('TEMPO', ls: 1.8)),
+          Center(child: Text(_clock(w.seconds), style: ndot(64, ls: 3))),
+          const SizedBox(height: 6),
+          Center(child: _big(w.km.toStringAsFixed(2), 'km', 72)),
+          const SizedBox(height: 6),
+          Center(
+            child: Text(
+              '${fmtWhen(w.at).toUpperCase()} · ${w.source}',
+              style: outfit(11, color: C.mute, ls: 1.2),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Glass(
+            child: Row(
+              children: [
+                _stat('Passi', w.steps == null ? '—' : fmtInt(w.steps!)),
+                _stat('Ritmo', _fmtPace(w.paceMinKm)),
+                _stat('FC', w.avgHr?.toString() ?? '—'),
+              ],
+            ),
+          ),
+        ],
+        _goalBar(DateTime.now()),
+        const SizedBox(height: 18),
+        Glass(
+          child: Row(
+            children: [
+              _circle(
+                const Icon(Icons.watch_outlined, size: 20, color: C.accent),
+                s: 42,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Registrata automaticamente', style: outfit(14)),
+                    const SizedBox(height: 2),
+                    Text(
+                      "Dall'orologio · non si avvia né si annulla",
+                      style: outfit(11, color: C.mute),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      section: Section.movimento,
+      dockLabel: 'Storico',
+    );
+  }
 }
 
 // ------------------------------------------------------------ RIEPILOGO CAMMINATA
 class RiepilogoCamminataPage extends StatelessWidget {
-  const RiepilogoCamminataPage({super.key});
+  final WalkEntry? walk;
+  const RiepilogoCamminataPage({super.key, this.walk});
   @override
-  Widget build(BuildContext context) => SubPage(
-    'RIEPILOGO',
-    'CAMMINATA',
-    [
-      const SizedBox(height: 18),
-      Center(child: _big('3.84', 'km', 80)),
-      const SizedBox(height: 4),
-      Center(
-        child: Text(
-          'LUNEDÌ 9 NOVEMBRE · 17:42 · OnePlus Watch 3',
-          style: outfit(11, color: C.mute, ls: 1.1),
-        ),
-      ),
-      const SizedBox(height: 18),
-      Glass(
-        child: Row(
-          children: [
-            _stat('Durata', '38:20'),
-            _stat('Passi', '5.140'),
-            _stat('FC media', '108'),
-            _stat('Kcal', '196'),
-          ],
-        ),
-      ),
-      _sec('RITMO PER KM'),
-      Glass(
-        child: Column(
-          children: [
-            for (final (i, f, t) in [
-              (1, .8, "10'02\""),
-              (2, .86, "9'48\""),
-              (3, .74, "10'20\""),
-              (4, .5, "10'34\""),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 18,
-                      child: Text('$i', style: outfit(12, color: C.mute)),
-                    ),
-                    Expanded(child: Bar(f, height: 8)),
-                    const SizedBox(width: 10),
-                    Text(t, style: outfit(12)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-      Glass(
-        child: Row(
-          children: [
-            _circle(const Icon(Icons.check, size: 18, color: C.accent), s: 38),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Obiettivo passi raggiunto', style: outfit(14)),
-                  const SizedBox(height: 2),
-                  Text(
-                    '10.962 / 10.000 oggi',
-                    style: outfit(11, color: C.mute),
-                  ),
-                ],
-              ),
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: store, builder: (context, _) => _inner());
+
+  Widget _inner() {
+    final w = walk ?? (store.walks.isEmpty ? null : store.walks.first);
+    return SubPage(
+      'RIEPILOGO',
+      'CAMMINATA',
+      [
+        if (w == null)
+          _empty('Nessuna camminata da mostrare.')
+        else ...[
+          const SizedBox(height: 18),
+          Center(child: _big(w.km.toStringAsFixed(2), 'km', 80)),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              '${fmtWhen(w.at).toUpperCase()} · ${w.source}',
+              style: outfit(11, color: C.mute, ls: 1.1),
             ),
-          ],
-        ),
-      ),
-    ],
-    section: Section.movimento,
-    dockLabel: 'Fatto',
-    bottom: null,
-  );
+          ),
+          const SizedBox(height: 18),
+          Glass(
+            child: Row(
+              children: [
+                _stat('Durata', fmtDur(w.seconds), size: 19),
+                _stat(
+                  'Passi',
+                  w.steps == null ? '—' : fmtInt(w.steps!),
+                  size: 19,
+                ),
+                _stat('FC media', w.avgHr?.toString() ?? '—', size: 19),
+                _stat('Kcal', w.kcal?.toString() ?? '—', size: 19),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Glass(
+            child: Row(
+              children: [
+                _circle(
+                  Icon(
+                    store.stepsGoalMet(w.at) ? Icons.check : Icons.close,
+                    size: 18,
+                    color: store.stepsGoalMet(w.at) ? C.accent : C.bad,
+                  ),
+                  s: 38,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        store.stepsGoalMet(w.at)
+                            ? 'Obiettivo passi raggiunto'
+                            : 'Obiettivo passi non raggiunto',
+                        style: outfit(14),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${fmtInt(store.stepsOn(w.at))} / ${fmtInt(store.stepsGoal)} quel giorno',
+                        style: outfit(11, color: C.mute),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+      section: Section.movimento,
+      dockLabel: 'Fatto',
+      bottom: null,
+    );
+  }
 }
 
 // ------------------------------------------------------------ FONTE PASSI

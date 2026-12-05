@@ -4,12 +4,12 @@ import '../data/store.dart';
 import '../theme.dart';
 import 'corsa.dart';
 import 'cibo.dart';
+import 'camminata.dart';
 import 'peso.dart';
 import 'quick_add.dart';
 import 'sistema.dart';
 import 'watch.dart';
 import 'watch2.dart';
-import 'camminata.dart';
 import 'pasti.dart';
 import 'benessere.dart';
 
@@ -495,6 +495,52 @@ class MovimentoPage extends StatelessWidget {
                     : (store.stepsGoalMet(week[i]) ? C.accent : C.accent3),
             ],
           ),
+          if (store.walks.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            label('ULTIME CAMMINATE', ls: 1.5),
+            for (final w in store.walks.take(5))
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => RiepilogoCamminataPage(walk: w),
+                  ),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: C.line)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(fmtWhen(w.at), style: outfit(14)),
+                          Text(
+                            '${fmtDur(w.seconds)}'
+                            '${w.steps != null ? ' · ${fmtInt(w.steps!)} passi' : ''}'
+                            '${w.avgHr != null ? ' · ${w.avgHr} bpm' : ''}',
+                            style: outfit(11, color: C.mute),
+                          ),
+                        ],
+                      ),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: w.km.toStringAsFixed(2),
+                              style: ndot(22),
+                            ),
+                            TextSpan(text: ' km', style: outfit(12)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

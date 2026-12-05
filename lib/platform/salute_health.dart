@@ -87,7 +87,7 @@ class SaluteHealth {
           added++;
         }
       }
-      var runs = 0;
+      var runs = 0, walks = 0;
       final wk = await _health.getHealthDataFromTypes(
         types: const [HealthDataType.WORKOUT],
         startTime: now.subtract(const Duration(days: 90)),
@@ -95,7 +95,10 @@ class SaluteHealth {
       );
       for (final p in wk) {
         final v = p.value;
-        if (v is! WorkoutHealthValue ||
+        if (v is! WorkoutHealthValue) continue;
+        final isWalk =
+            v.workoutActivityType == HealthWorkoutActivityType.WALKING;
+        if (!isWalk &&
             v.workoutActivityType != HealthWorkoutActivityType.RUNNING) {
           continue;
         }
@@ -105,20 +108,29 @@ class SaluteHealth {
             ? meters * 1.609344
             : meters / 1000;
         final hr = await _hr(p.dateFrom, p.dateTo);
-        if (store.addRun(
-          RunEntry(
-            p.dateFrom,
-            double.parse(km.toStringAsFixed(2)),
-            p.dateTo.difference(p.dateFrom).inSeconds,
-            hr,
-            'OnePlus Watch 3',
-          ),
+        final secs = p.dateTo.difference(p.dateFrom).inSeconds;
+        final km2 = double.parse(km.toStringAsFixed(2));
+        if (isWalk) {
+          if (store.addWalk(
+            WalkEntry(
+              p.dateFrom,
+              km2,
+              secs,
+              steps: v.totalSteps,
+              avgHr: hr,
+              kcal: v.totalEnergyBurned,
+            ),
+          )) {
+            walks++;
+          }
+        } else if (store.addRun(
+          RunEntry(p.dateFrom, km2, secs, hr, 'OnePlus Watch 3'),
         )) {
           runs++;
         }
       }
       lastMessage =
-          'Sincronizzato: passi 14 giorni, $added nuovi pesi, $runs nuove corse';
+          'Sincronizzato: passi 14 giorni, $added nuovi pesi, $runs nuove corse, $walks camminate';
       return true;
     } catch (e) {
       lastMessage = 'Errore Health Connect: $e';

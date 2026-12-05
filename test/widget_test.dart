@@ -1,5 +1,6 @@
 import 'package:app_salute/main.dart';
 import 'package:app_salute/screens/benessere.dart';
+import 'package:app_salute/screens/camminata.dart';
 import 'package:app_salute/screens/cibo.dart';
 import 'package:app_salute/screens/corsa.dart';
 import 'package:app_salute/screens/home.dart';
@@ -129,6 +130,8 @@ void main() {
     ('Riepilogo mese', const RiepilogoMesePage()),
     ('Storico corse', const StoricoPage()),
     ('Movimento', const MovimentoPage()),
+    ('Camminata rilevata', const CamminataRilevataPage()),
+    ('Riepilogo camminata', const RiepilogoCamminataPage()),
     ('Dati e backup', const DatiPage()),
     ('Promemoria', const PromemoriaPage()),
     ('Cerca alimento', const CercaAlimentoPage()),
@@ -167,6 +170,25 @@ void main() {
     expect(store.runs.length, 1);
     expect(store.runs.first.avgHr, 158);
     expect(fmtPace(store.runs.first.paceMinKm), "5'21\"");
+  });
+
+  test('le camminate si salvano, si reimportano e non si duplicano', () {
+    store.clearAll();
+    final w = WalkEntry(
+      DateTime(2026, 11, 9, 17, 42),
+      3.84,
+      2300,
+      steps: 5140,
+      avgHr: 108,
+      kcal: 196,
+    );
+    expect(store.addWalk(w), true);
+    expect(store.addWalk(w), false);
+    final json = store.exportJson();
+    store.clearAll();
+    store.importJson(json, save: false);
+    expect(store.walks.length, 1);
+    expect(store.walks.first.steps, 5140);
   });
 }
 

@@ -4,6 +4,7 @@ import 'package:app_salute/screens/camminata.dart';
 import 'package:app_salute/screens/cibo.dart';
 import 'package:app_salute/screens/corsa.dart';
 import 'package:app_salute/screens/home.dart';
+import 'package:app_salute/screens/quick_add.dart';
 import 'package:app_salute/theme.dart';
 import 'package:app_salute/screens/sistema.dart';
 import 'package:app_salute/screens/peso.dart';
@@ -210,6 +211,49 @@ void main() {
     expect(find.byType(SportPage), findsNothing);
     expect(find.byType(CiboPage), findsOneWidget);
     currentSection.value = Section.sport;
+  });
+
+  testWidgets('Aggiungi cibo: personalizzato calcola in base ai grammi', (
+    t,
+  ) async {
+    ignoreOverflow();
+    t.view.physicalSize = const Size(390, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    store.clearAll();
+    late BuildContext ctx;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            ctx = c;
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
+    showQuickAdd(ctx, 'Pranzo');
+    await t.pumpAndSettle();
+    expect(find.text('Cerca nel database'), findsOneWidget);
+    expect(find.text('Scansiona il codice'), findsOneWidget);
+    await t.tap(find.text('Personalizzato'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Alimento'), 'Pasta');
+    await t.enterText(find.widgetWithText(TextField, 'Grammi mangiati'), '200');
+    await t.enterText(find.widgetWithText(TextField, 'Kcal per 100 g'), '350');
+    await t.enterText(find.widgetWithText(TextField, 'Carboidrati'), '70');
+    await t.enterText(find.widgetWithText(TextField, 'Proteine'), '12');
+    await t.enterText(find.widgetWithText(TextField, 'Grassi'), '1.5');
+    await t.pump();
+    expect(find.textContaining('700 kcal'), findsOneWidget);
+    await t.tap(find.text('Aggiungi'));
+    await t.pumpAndSettle();
+    expect(store.meals.length, 1);
+    final m = store.meals.first;
+    expect(m.kcal, 700);
+    expect(m.carbs, 140);
+    expect(m.protein, 24);
+    expect(m.fat, 3);
   });
 }
 

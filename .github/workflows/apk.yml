@@ -1,0 +1,48 @@
+name: Compila APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'nunzio/**']
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.2'
+          cache: true
+
+      # I font Ndot (Nothing) sono a uso personale e NON sono nel repository
+      # pubblico: se mancano, tolgo le loro voci da pubspec.yaml e l'APK usa
+      # il font di sistema al loro posto.
+      - name: Gestione font Ndot
+        run: |
+          if [ ! -f assets/fonts/ndot/Ndot-57.otf ]; then
+            python3 - <<'PY'
+          import re
+          s = open('pubspec.yaml').read()
+          s = re.sub(r"    - family: Ndot57\w*\n      fonts:\n        - asset: assets/fonts/ndot/[^\n]+\n", "", s)
+          open('pubspec.yaml', 'w').write(s)
+          PY
+            echo "Font Ndot assenti: build senza."
+          fi
+
+      - run: flutter pub get
+      - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-salute-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -7,7 +9,7 @@ plugins {
 // Firma stabile: se esiste android/key.properties (creato dalla build su
 // GitHub con i segreti del repository, oppure a mano) l'APK è firmato con
 // quella chiave, così ogni versione si installa sopra la precedente.
-val keyProps = java.util.Properties().apply {
+val keyProps = Properties().apply {
     val f = rootProject.file("key.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }

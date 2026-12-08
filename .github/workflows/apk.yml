@@ -77,3 +77,52 @@ jobs:
             --title "App Salute · build ${{ github.run_number }}" \
             --notes "APK compilato da ${{ github.sha }}" \
             --prerelease --target "${{ github.sha }}"
+
+  windows:
+    needs: apk
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.2'
+          cache: true
+
+      # Come per l'APK: senza i font Ndot (non sono nel repository pubblico)
+      # tolgo le loro voci da pubspec.yaml.
+      - name: Gestione font Ndot
+        run: |
+          if [ ! -f assets/fonts/ndot/Ndot-57.otf ]; then
+            PY=$(command -v python3 || command -v python)
+            "$PY" - <<'PY'
+          import re
+          s = open('pubspec.yaml').read()
+          s = re.sub(r"    - family: Ndot57\w*\n      fonts:\n        - asset: assets/fonts/ndot/[^\n]+\n", "", s)
+          open('pubspec.yaml', 'w').write(s)
+          PY
+          fi
+
+      - run: flutter pub get
+      - run: flutter build windows --release --build-number=${{ github.run_number }}
+
+      - name: Comprimi
+        run: |
+          cd build/windows/x64/runner/Release
+          7z a "$GITHUB_WORKSPACE/app-salute-windows.zip" . >/dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-salute-windows
+          path: app-salute-windows.zip
+          retention-days: 30
+
+      - name: Aggiungi alla release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "build-${{ github.run_number }}" app-salute-windows.zip

@@ -49,3 +49,6 @@ app.*.map.json
 
 # Font Nothing (uso personale, non ridistribuire)
 assets/fonts/ndot/
+
+# Chiave di firma dell APK (privata)
+FIRMA-APP.txt

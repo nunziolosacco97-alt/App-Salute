@@ -85,6 +85,86 @@ class WalkEntry {
   );
 }
 
+/// Un esercizio disponibile (plank, addominali…): a tempo o a ripetizioni.
+class ExerciseDef {
+  final String id, name;
+  final bool timed;
+  final int target; // secondi per serie (a tempo) oppure ripetizioni
+  final int sets, rest; // numero di serie, secondi di riposo
+  final bool countdown, alert;
+  const ExerciseDef(
+    this.id,
+    this.name, {
+    required this.timed,
+    required this.target,
+    this.sets = 3,
+    this.rest = 45,
+    this.countdown = true,
+    this.alert = true,
+  });
+  String get targetLabel => timed ? fmtDur(target) : '$target rip.';
+  String get planLabel =>
+      sets == 1 ? targetLabel : '$sets × ${timed ? fmtDur(target) : target}';
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'timed': timed,
+    'target': target,
+    'sets': sets,
+    'rest': rest,
+    'cd': countdown,
+    'alert': alert,
+  };
+  factory ExerciseDef.fromJson(Map<String, dynamic> j) => ExerciseDef(
+    j['id'],
+    j['name'],
+    timed: j['timed'],
+    target: j['target'],
+    sets: j['sets'] ?? 3,
+    rest: j['rest'] ?? 45,
+    countdown: j['cd'] ?? true,
+    alert: j['alert'] ?? true,
+  );
+}
+
+/// Un esercizio fatto: il risultato di ogni serie (secondi o ripetizioni).
+class ExerciseSession {
+  final DateTime at;
+  final String exId, name;
+  final bool timed;
+  final List<int> sets;
+  final int seconds; // durata totale, riposi compresi
+  const ExerciseSession(
+    this.at,
+    this.exId,
+    this.name,
+    this.timed,
+    this.sets,
+    this.seconds,
+  );
+  int get total => sets.fold(0, (a, b) => a + b);
+  int get best => sets.isEmpty ? 0 : sets.reduce((a, b) => a > b ? a : b);
+
+  /// Secondi di lavoro vero (per i minuti al giorno).
+  int get activeSeconds => timed ? total : seconds;
+  Map<String, dynamic> toJson() => {
+    'at': at.toIso8601String(),
+    'ex': exId,
+    'name': name,
+    'timed': timed,
+    'sets': sets,
+    's': seconds,
+  };
+  factory ExerciseSession.fromJson(Map<String, dynamic> j) => ExerciseSession(
+    DateTime.parse(j['at']),
+    j['ex'],
+    j['name'],
+    j['timed'],
+    List<int>.from(j['sets']),
+    j['s'],
+  );
+}
+
 class MealEntry {
   final DateTime at;
   final String slot; // Colazione, Pranzo, Cena, Merenda
@@ -221,6 +301,9 @@ class Store extends ChangeNotifier {
   final List<RunEntry> runs = [];
   final List<WalkEntry> walks = [];
   final List<Goal> goals = [];
+  final List<ExerciseSession> sessions = [];
+  final List<ExerciseDef> exercises = [...defaultExercises];
+  int exerciseGoalMin = 10;
 
   DateTime get today => DateTime.now();
 
@@ -430,6 +513,62 @@ class Store extends ChangeNotifier {
     return true;
   }
 
+  // ------------------------------------------------------------ esercizi
+  ExerciseDef? exerciseById(String id) {
+    for (final e in exercises) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  List<ExerciseSession> sessionsOn(DateTime d) =>
+      sessions.where((e) => dayKey(e.at) == dayKey(d)).toList();
+
+  int exerciseSecondsOn(DateTime d) =>
+      sessionsOn(d).fold(0, (a, e) => a + e.activeSeconds);
+
+  /// L'ultima sessione di un esercizio, prima di [before] se indicato.
+  ExerciseSession? lastSession(String id, {DateTime? before}) {
+    ExerciseSession? r;
+    for (final e in sessions) {
+      if (e.exId != id) continue;
+      if (before != null && !e.at.isBefore(before)) continue;
+      if (r == null || e.at.isAfter(r.at)) r = e;
+    }
+    return r;
+  }
+
+  /// Il valore migliore di una serie (secondi o ripetizioni), 0 se nessuno.
+  int recordFor(String id) => sessions
+      .where((e) => e.exId == id)
+      .fold(0, (a, e) => a > e.best ? a : e.best);
+
+  void addSession(ExerciseSession s) {
+    sessions.add(s);
+    sessions.sort((a, b) => b.at.compareTo(a.at));
+    _changed();
+  }
+
+  void saveExercise(ExerciseDef d) {
+    final i = exercises.indexWhere((e) => e.id == d.id);
+    if (i >= 0) {
+      exercises[i] = d;
+    } else {
+      exercises.add(d);
+    }
+    _changed();
+  }
+
+  void deleteExercise(String id) {
+    exercises.removeWhere((e) => e.id == id);
+    _changed();
+  }
+
+  void setExerciseGoal(int min) {
+    exerciseGoalMin = min;
+    _changed();
+  }
+
   void setSteps(DateTime d, int n) {
     if (steps[dayKey(d)] == n) return;
     steps[dayKey(d)] = n;
@@ -461,6 +600,7 @@ class Store extends ChangeNotifier {
     goals.clear();
     runs.clear();
     walks.clear();
+    sessions.clear();
     demo = false;
     _changed();
   }
@@ -486,6 +626,9 @@ class Store extends ChangeNotifier {
     'goals': goals.map((e) => e.toJson()).toList(),
     'runs': runs.map((e) => e.toJson()).toList(),
     'walks': walks.map((e) => e.toJson()).toList(),
+    'sessions': sessions.map((e) => e.toJson()).toList(),
+    'exercises': exercises.map((e) => e.toJson()).toList(),
+    'exGoal': exerciseGoalMin,
   };
 
   Future<void> _save() async {
@@ -565,6 +708,18 @@ class Store extends ChangeNotifier {
     goals
       ..clear()
       ..addAll(gl);
+    sessions
+      ..clear()
+      ..addAll(
+        ((j['sessions'] ?? []) as List).map((e) => ExerciseSession.fromJson(e)),
+      );
+    final ex = ((j['exercises'] ?? []) as List)
+        .map((e) => ExerciseDef.fromJson(e))
+        .toList();
+    exercises
+      ..clear()
+      ..addAll(ex.isEmpty ? defaultExercises : ex);
+    exerciseGoalMin = j['exGoal'] ?? 10;
     demo = false;
     notifyListeners();
     if (save) _save();
@@ -756,6 +911,21 @@ class Store extends ChangeNotifier {
 }
 
 final store = Store.instance;
+
+const defaultExercises = [
+  ExerciseDef('plank', 'Plank', timed: true, target: 90, sets: 3, rest: 45),
+  ExerciseDef('addominali', 'Addominali', timed: false, target: 20),
+  ExerciseDef('flessioni', 'Flessioni', timed: false, target: 12),
+  ExerciseDef('squat', 'Squat', timed: false, target: 15),
+  ExerciseDef(
+    'stretching',
+    'Stretching',
+    timed: true,
+    target: 600,
+    sets: 1,
+    rest: 0,
+  ),
+];
 
 /// 1800 → "1.800" (punto per le migliaia, come nel resto dell'app).
 String fmtInt(num n) {

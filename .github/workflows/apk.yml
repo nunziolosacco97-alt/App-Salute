@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, 'nunzio/**']
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -38,11 +41,39 @@ jobs:
             echo "Font Ndot assenti: build senza."
           fi
 
+      # Firma stabile (segreti del repository). Senza segreti l'APK è firmato
+      # con una chiave di debug e non si installa sopra una versione firmata
+      # in modo diverso.
+      - name: Firma
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > android/app/upload.jks
+            printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=app\nkeyPassword=%s\n' "$PW" "$PW" > android/key.properties
+            echo "APK firmato con la chiave del repository."
+          else
+            echo "Nessuna chiave nei segreti: firma di debug."
+          fi
+
       - run: flutter pub get
-      - run: flutter build apk --release
+      - run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: app-salute-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
+
+      # Un link diretto, scaricabile dal telefono senza zip e senza accedere
+      # a GitHub: la pagina "Releases" del repository.
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk app-salute.apk
+          gh release create "build-${{ github.run_number }}" app-salute.apk \
+            --title "App Salute · build ${{ github.run_number }}" \
+            --notes "APK compilato da ${{ github.sha }}" \
+            --prerelease --target "${{ github.sha }}"

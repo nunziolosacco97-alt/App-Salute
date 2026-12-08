@@ -3,6 +3,7 @@ import 'package:app_salute/screens/benessere.dart';
 import 'package:app_salute/screens/camminata.dart';
 import 'package:app_salute/screens/cibo.dart';
 import 'package:app_salute/screens/corsa.dart';
+import 'package:app_salute/screens/esercizi.dart';
 import 'package:app_salute/screens/home.dart';
 import 'package:app_salute/screens/quick_add.dart';
 import 'package:app_salute/theme.dart';
@@ -254,6 +255,86 @@ void main() {
     expect(m.carbs, 140);
     expect(m.protein, 24);
     expect(m.fat, 3);
+  });
+
+  test('gli esercizi salvano sessioni, record e modifiche', () {
+    store.clearAll();
+    final plank = store.exerciseById('plank')!;
+    expect(store.recordFor('plank'), 0);
+    store.addSession(
+      ExerciseSession(DateTime.now(), 'plank', 'Plank', true, [
+        90,
+        90,
+        105,
+      ], 400),
+    );
+    expect(store.recordFor('plank'), 105);
+    expect(store.exerciseSecondsOn(DateTime.now()), 285);
+    store.saveExercise(
+      ExerciseDef('x1', 'Laterale', timed: true, target: 45, sets: 2, rest: 20),
+    );
+    final json = store.exportJson();
+    store.clearAll();
+    store.deleteExercise('x1');
+    store.importJson(json);
+    expect(store.sessions.length, 1);
+    expect(store.exerciseById('x1')?.name, 'Laterale');
+    expect(plank.planLabel, '3 × 1:30');
+  });
+
+  testWidgets('esercizi: elenco, serie a ripetizioni e riepilogo', (t) async {
+    ignoreOverflow();
+    store.clearAll();
+    t.view.physicalSize = const Size(390, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: EserciziPage()));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('Plank'), findsOneWidget);
+    expect(find.text('Addominali'), findsOneWidget);
+    await t.tap(find.text('Addominali'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Inizia'));
+    await t.pump(const Duration(seconds: 4)); // conto alla rovescia
+    expect(find.text('Serie finita'), findsOneWidget);
+    // tocca il cerchio tre volte e chiudi la serie
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.byType(DotRing));
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    expect(find.text('3'), findsWidgets);
+    await t.tap(find.text('Serie finita'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.textContaining('RIPOSO'), findsWidgets);
+    await t.tap(find.text('Termina'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('Termina').last);
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('RIEPILOGO'), findsOneWidget);
+    await t.tap(find.text('Salva'));
+    await t.pump(const Duration(milliseconds: 800));
+    expect(store.sessions.length, 1);
+    expect(store.sessions.first.sets, [3]);
+  });
+
+  testWidgets('esercizi: nuovo esercizio e progressi si disegnano', (t) async {
+    ignoreOverflow();
+    t.view.physicalSize = const Size(390, 1400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: NuovoEsercizioPage()));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.enterText(find.byType(TextField), 'Plank laterale');
+    await t.tap(find.text('Salva esercizio'));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(store.exercises.any((e) => e.name == 'Plank laterale'), true);
+    await t.pumpWidget(
+      MaterialApp(key: UniqueKey(), home: const ProgressiEserciziPage()),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('RECORD PER ESERCIZIO'), findsOneWidget);
   });
 }
 

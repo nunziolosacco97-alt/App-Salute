@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../theme.dart';
 import 'corsa.dart';
+import 'esercizi.dart';
 import 'cibo.dart';
 import 'camminata.dart';
 import 'peso.dart';
@@ -158,11 +159,12 @@ class SportPage extends StatelessWidget {
               for (final (a, b) in [
                 ('Intervalli', 'a serie'),
                 ('Mezza', 'allenamento'),
+                ('Esercizi', 'plank e altro'),
               ])
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      border: a == 'Intervalli'
+                      border: a != 'Esercizi'
                           ? const Border(right: BorderSide(color: C.line))
                           : null,
                     ),
@@ -172,6 +174,12 @@ class SportPage extends StatelessWidget {
                           ? () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => const GaraPage(),
+                              ),
+                            )
+                          : a == 'Esercizi'
+                          ? () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const EserciziPage(),
                               ),
                             )
                           : null,

@@ -95,6 +95,12 @@ jobs:
           "$BT/aapt2" dump badging app-release.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-debuggable|uses-permission" | head -40
           "$BT/apksigner" verify --verbose --print-certs app-release.apk | head -20
 
+      - name: Abilita KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Prova di installazione su emulatore Android 14
         uses: reactivecircus/android-emulator-runner@v2
         with:

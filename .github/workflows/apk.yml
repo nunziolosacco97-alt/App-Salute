@@ -78,6 +78,36 @@ jobs:
             --notes "APK compilato da ${{ github.sha }}" \
             --prerelease --target "${{ github.sha }}"
 
+  verifica:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-salute-apk
+
+      - name: Contenuto e firma dell'APK
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          ls -l app-release.apk
+          "$BT/aapt2" dump badging app-release.apk | grep -E "^package|sdkVersion|targetSdk|native-code|application-debuggable|uses-permission" | head -40
+          "$BT/apksigner" verify --verbose --print-certs app-release.apk | head -20
+
+      - name: Prova di installazione su emulatore Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: |
+            adb install -r app-release.apk
+            adb shell monkey -p it.appsalute.app_salute -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb shell pidof it.appsalute.app_salute && echo "APP IN ESECUZIONE"
+            adb logcat -d -s AndroidRuntime:E flutter:I | tail -30
+
   windows:
     needs: apk
     runs-on: windows-latest

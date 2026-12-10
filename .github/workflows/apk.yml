@@ -120,7 +120,7 @@ jobs:
       - name: Prova di installazione su emulatore Android 14
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           arch: x86_64
           target: google_apis
           script: |

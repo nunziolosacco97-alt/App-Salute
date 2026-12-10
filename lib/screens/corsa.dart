@@ -5,18 +5,19 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../platform/run_tracker.dart';
 import '../theme.dart';
-import 'home.dart';
+import '../data/records.dart';
+import 'corsa_plus.dart';
 
-void _go(BuildContext c, Widget w) =>
+void goTo(BuildContext c, Widget w) =>
     Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 
-Widget _title(String t, {double size = 44}) => Padding(
+Widget pageTitle(String t, {double size = 44}) => Padding(
   padding: const EdgeInsets.only(top: 24),
   child: Text(t, style: outfit(size, w: FontWeight.w300, ls: -.4, h: 1.1)),
 );
 
-Widget _startRun(BuildContext c) => GestureDetector(
-  onTap: () => _go(c, const InCorsoPage()),
+Widget startRunButton(BuildContext c) => GestureDetector(
+  onTap: () => goTo(c, const InCorsoPage()),
   child: Container(
     height: 40,
     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -35,114 +36,31 @@ Widget _startRun(BuildContext c) => GestureDetector(
   ),
 );
 
-Widget _tabs(BuildContext c, String active) => Row(
-  children: [
-    for (final (n, w) in [
-      ('Gara', const GaraPage()),
-      ('Piano', const PianoPage()),
-      ('Storico', const StoricoPage()),
-      ('Totali', const TotaliPage()),
-    ]) ...[
-      GestureDetector(
-        onTap: n == active
-            ? null
-            : () =>
-                  Navigator.of(c)
-                      .pushReplacement(MaterialPageRoute(builder: (_) => w)),
-        child: Tag(n, dark: n == active),
-      ),
-      const SizedBox(width: 6),
+Widget runTabs(BuildContext c, String active) => SingleChildScrollView(
+  scrollDirection: Axis.horizontal,
+  child: Row(
+    children: [
+      for (final (n, w) in [
+        ('Gare', const GarePage()),
+        ('Storico', const StoricoPage()),
+        ('Record', const RecordPage()),
+        ('Zone', const ZonePage()),
+        ('Riepilogo', const RiepilogoCorsaPage()),
+        ('Piano', const PianoPage()),
+      ]) ...[
+        GestureDetector(
+          onTap: n == active
+              ? null
+              : () =>
+                    Navigator.of(c)
+                        .pushReplacement(MaterialPageRoute(builder: (_) => w)),
+          child: Tag(n, dark: n == active),
+        ),
+        const SizedBox(width: 6),
+      ],
     ],
-  ],
+  ),
 );
-
-// ------------------------------------------------------------------ GARA
-class GaraPage extends StatelessWidget {
-  const GaraPage({super.key});
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: PhonePage(
-      title: 'GARA',
-      right: 'MEZZA MARATONA',
-      dock: Section.sport,
-      dockLabel: 'Sport',
-      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          const SizedBox(height: 20),
-          Center(
-            child: Orb(
-              size: 210,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('20', style: ndot(76, ls: 3)),
-                  label('GIORNI', color: C.ink, ls: 1.5),
-                ],
-              ),
-            ),
-          ),
-          _title('Mezza maratona', size: 40),
-          const SizedBox(height: 8),
-          Text(
-            'Domenica 29 novembre · 21.1 km · data modificabile',
-            style: outfit(12, color: C.mute, h: 1.4),
-          ),
-          const SizedBox(height: 16),
-          const StatRow(
-            [
-              ('Distanza', '21.1 km'),
-              ('Ritmo obiettivo', '5\'30"'),
-              ('Tempo', '1:56'),
-            ],
-            dotValue: true,
-            valueSize: 22,
-          ),
-          const SizedBox(height: 16),
-          label('PREPARAZIONE', ls: 1.5),
-          const SizedBox(height: 8),
-          const Bar(.62),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Corsa lunga più lunga: 14.2 km',
-                style: outfit(11, color: C.mute),
-              ),
-              Text('62%', style: outfit(11, color: C.mute)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () => _go(context, const PianoPage()),
-            child: Glass(
-              child: Row(
-                children: [
-                  const Icon(Icons.directions_run, color: C.accent, size: 20),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Prossima uscita', style: outfit(14)),
-                      Text(
-                        'Mer 11 · 8 km facili · 5\'50"',
-                        style: outfit(11, color: C.mute),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          _tabs(context, 'Gara'),
-        ],
-      ),
-    ),
-  );
-}
 
 // ----------------------------------------------------------------- PIANO
 class PianoPage extends StatelessWidget {
@@ -199,11 +117,14 @@ class PianoPage extends StatelessWidget {
       right: 'ULTIMI 7 GIORNI',
       dock: Section.sport,
       dockLabel: 'Sport',
-      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
+      action: Align(
+        alignment: Alignment.centerLeft,
+        child: startRunButton(context),
+      ),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          _title('Verso\nla gara'),
+          pageTitle('Verso\nla gara'),
           const SizedBox(height: 8),
           Text(
             'Scarico negli ultimi giorni, poi ritmo gara. Indicativo: adattalo a te.',
@@ -240,7 +161,7 @@ class PianoPage extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 14),
-          _tabs(context, 'Piano'),
+          runTabs(context, 'Piano'),
         ],
       ),
     ),
@@ -319,7 +240,10 @@ class StoricoPage extends StatelessWidget {
       right: 'CORSE',
       dock: Section.sport,
       dockLabel: 'Sport',
-      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
+      action: Align(
+        alignment: Alignment.centerLeft,
+        child: startRunButton(context),
+      ),
       body: ListenableBuilder(
         listenable: store,
         builder: (context, _) {
@@ -334,7 +258,7 @@ class StoricoPage extends StatelessWidget {
           return ListView(
             padding: EdgeInsets.zero,
             children: [
-              _title('Le tue\ncorse'),
+              pageTitle('Le tue\ncorse'),
               const SizedBox(height: 16),
               label('RECORD PERSONALI', ls: 1.5),
               const SizedBox(height: 8),
@@ -357,7 +281,7 @@ class StoricoPage extends StatelessWidget {
                 ),
               for (final r in runs.take(20))
                 GestureDetector(
-                  onTap: () => _go(context, RiepilogoPage(run: r)),
+                  onTap: () => goTo(context, RiepilogoPage(run: r)),
                   child: _run(
                     fmtShort(r.at),
                     '${fmtDur(r.seconds)} · ${fmtPace(r.paceMinKm)}/km'
@@ -367,118 +291,10 @@ class StoricoPage extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 14),
-              _tabs(context, 'Storico'),
+              runTabs(context, 'Storico'),
             ],
           );
         },
-      ),
-    ),
-  );
-}
-
-// ---------------------------------------------------------------- TOTALI
-class TotaliPage extends StatefulWidget {
-  const TotaliPage({super.key});
-  @override
-  State<TotaliPage> createState() => _TotaliPageState();
-}
-
-class _TotaliPageState extends State<TotaliPage> {
-  bool week = true;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: PhonePage(
-      title: 'TOTALI',
-      right: 'KM CORSI',
-      dock: Section.sport,
-      dockLabel: 'Sport',
-      action: Align(alignment: Alignment.centerLeft, child: _startRun(context)),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          _title('Questa\nsettimana', size: 40),
-          const SizedBox(height: 16),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: '17.4', style: ndot(84, ls: 3)),
-                TextSpan(text: ' km', style: ndot(26)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '3 uscite · +2.1 km rispetto alla scorsa',
-            style: outfit(12, color: C.mute),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: C.chip,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Row(
-              children: [
-                for (final (n, w) in [('Settimana', true), ('Mese', false)])
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => week = w),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                        decoration: BoxDecoration(
-                          color: week == w ? C.dark : null,
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Center(
-                          child: Text(
-                            n,
-                            style: outfit(
-                              13,
-                              color: week == w ? Colors.white : C.ink,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          label('ULTIME 8 SETTIMANE · KM', ls: 1.5),
-          const SizedBox(height: 10),
-          const Bars(
-            [.47, .65, .53, .88, .79, 1, .85, .59],
-            ['W38', 'W39', 'W40', 'W41', 'W42', 'W43', 'W44', 'W45'],
-            highlight: 7,
-            height: 110,
-          ),
-          const SizedBox(height: 18),
-          const StatRow(
-            [('Uscite', '3'), ('Ritmo medio', '5\'27"'), ('Più lunga', '11.0')],
-            dotValue: true,
-            valueSize: 20,
-          ),
-          const SizedBox(height: 14),
-          Glass(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    label('NOVEMBRE', ls: 1.4),
-                    Text('23.4 km', style: ndot(30)),
-                  ],
-                ),
-                Text('9 giorni · 4 uscite', style: outfit(12, color: C.mute)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          _tabs(context, 'Totali'),
-        ],
       ),
     ),
   );
@@ -522,6 +338,7 @@ class _InCorsoPageState extends State<InCorsoPage> {
       tracker.elapsed.inSeconds,
       null,
       'GPS telefono',
+      track: tracker.points.length >= 2 ? tracker.thinnedTrack() : null,
     );
     final saved = tracker.km >= 0.05 && store.addRun(run);
     Navigator.of(context).pushReplacement(
@@ -699,11 +516,56 @@ class RiepilogoPage extends StatelessWidget {
                 ('Ritmo', fmtPace(r.paceMinKm)),
                 ('FC media', r.avgHr?.toString() ?? '—'),
               ], valueSize: 17),
+              const SizedBox(height: 10),
+              StatRow([
+                ('Velocità', '${r.speedKmh.toStringAsFixed(1)} km/h'),
+              ], valueSize: 17),
+              ..._splits(r),
             ],
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _splits(RunEntry r) {
+    final sp = splitsKm(r);
+    if (sp.isEmpty) return const [];
+    final fastest = sp.reduce((a, b) => a < b ? a : b);
+    return [
+      const SizedBox(height: 18),
+      label('PARZIALI AL KM', ls: 1.4),
+      const SizedBox(height: 8),
+      for (var i = 0; i < sp.length; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 30,
+                child: Text('${i + 1}', style: outfit(13, color: C.mute)),
+              ),
+              Expanded(
+                child: Container(
+                  height: 8,
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: (fastest / sp[i]).clamp(.2, 1.0),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: sp[i] == fastest ? C.accent : C.chip,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(fmtDur(sp[i]), style: ndot(18)),
+            ],
+          ),
+        ),
+    ];
   }
 }
 

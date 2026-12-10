@@ -3,6 +3,8 @@ import 'package:app_salute/screens/benessere.dart';
 import 'package:app_salute/screens/camminata.dart';
 import 'package:app_salute/screens/cibo.dart';
 import 'package:app_salute/screens/corsa.dart';
+import 'package:app_salute/screens/corsa_plus.dart';
+import 'package:app_salute/data/records.dart';
 import 'package:app_salute/screens/esercizi.dart';
 import 'package:app_salute/screens/home.dart';
 import 'package:app_salute/screens/quick_add.dart';
@@ -143,6 +145,12 @@ void main() {
     ('IMC', const ImcPage()),
     ('Andamento peso', const AndamentoPesoPage()),
     ('Riepilogo corsa', const RiepilogoPage()),
+    ('Record', const RecordPage()),
+    ('Zone', const ZonePage()),
+    ('Nuova zona', const NuovaZonaPage()),
+    ('Gare', const GarePage()),
+    ('Nuova gara', const NuovaGaraPage()),
+    ('Riepilogo andamento', const RiepilogoCorsaPage()),
     ('Obiettivi', const ObiettiviPage()),
     ('Nuovo obiettivo', const NuovoObiettivoPage()),
     ('Dettaglio obiettivo', const ObiettivoDettaglioPage(goalId: 'g2')),
@@ -161,6 +169,77 @@ void main() {
       expect(noException(t), true);
     });
   }
+
+  test('record: finestra migliore, zone, gare e riepiloghi', () {
+    // 3 m/s costanti: 1 km in 333 s; ultimi 2 km più veloci (4 m/s).
+    final tr = [
+      for (var s = 0; s <= 1000; s += 10)
+        TrackPoint(45 + s * 3 / 111320, 7, s * 3.0, s),
+    ];
+    final last = tr.last;
+    for (var k = 1; k <= 500; k++) {
+      tr.add(TrackPoint(last.lat, 7, last.meters + k * 4.0, last.sec + k));
+    }
+    final best = bestWindow(tr, 1000)!;
+    expect(best, closeTo(250, 3));
+    expect(bestWindow(tr, 10000), isNull);
+
+    store.clearAll();
+    final run = RunEntry(
+      DateTime.now(),
+      tr.last.meters / 1000,
+      tr.last.sec,
+      null,
+      'GPS telefono',
+      track: tr,
+    );
+    store.addRun(run);
+    store.saveZone(Zone('z1', 'Piazza', 45.0, 7.0, 200));
+    store.saveZone(Zone('z2', 'Lontano', 46.0, 8.0, 200));
+    final z1 = store.zones.first, z2 = store.zones.last;
+    expect(topEfforts(store.runs, 1000, zone: z1).length, 1);
+    expect(topEfforts(store.runs, 1000, zone: z2), isEmpty);
+    expect(runsInZone(store.runs, z1), 1);
+
+    // senza tracciato: conta solo se lunga quanto la distanza
+    store.addRun(
+      RunEntry(
+        DateTime.now().subtract(const Duration(days: 2)),
+        5.02,
+        1500,
+        null,
+        'x',
+      ),
+    );
+    expect(topEfforts(store.runs, 5000).length, 2);
+    expect(topEfforts(store.runs, 10000), isEmpty);
+
+    // gare
+    final soon = DateTime.now().add(const Duration(days: 5));
+    store.saveRace(Race('g1', 'Mezza', soon, 21.1));
+    expect(store.nextRace?.id, 'g1');
+    store.saveRace(store.races.first.withResult(7000, 40, 500));
+    expect(store.races.first.hasResult, true);
+
+    // salvataggio e reimport (tracciato incluso)
+    final json = store.exportJson();
+    store.clearAll();
+    store.importJson(json, save: false);
+    expect(store.zones.length, 2);
+    expect(store.races.length, 1);
+    expect(
+      store.runs.firstWhere((r) => r.track != null).track!.length,
+      tr.length,
+    );
+
+    // riepilogo
+    final sm = summarize(store.runs);
+    expect(sm.runs, 2);
+    expect(sm.km, closeTo(run.km + 5.02, .01));
+    expect(parseTime('1:45:00'), 6300);
+    expect(parseTime('45'), 2700);
+    expect(parseTime('x'), isNull);
+  });
 
   test('le corse si salvano, si reimportano e non si duplicano', () {
     store.clearAll();

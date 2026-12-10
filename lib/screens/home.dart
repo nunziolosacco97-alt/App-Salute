@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../theme.dart';
 import 'corsa.dart';
+import 'corsa_plus.dart';
 import 'esercizi.dart';
 import 'cibo.dart';
 import 'camminata.dart';
@@ -173,7 +174,7 @@ class SportPage extends StatelessWidget {
                       onTap: a == 'Mezza'
                           ? () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => const GaraPage(),
+                                builder: (_) => const GarePage(),
                               ),
                             )
                           : a == 'Esercizi'

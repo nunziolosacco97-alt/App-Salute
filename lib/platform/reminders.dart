@@ -158,6 +158,36 @@ class Reminders extends ChangeNotifier {
           );
         }
       }
+      // Gare: 7 giorni prima (09:00), il giorno prima (18:00), la mattina (07:30)
+      var n = 0;
+      for (final race in store.races) {
+        if (!race.remind || race.hasResult) continue;
+        final day = race.date;
+        final slots = [
+          (-7, 9, 0, 'Tra una settimana: ${race.name}'),
+          (-1, 18, 0, 'Domani: ${race.name}. Prepara tutto stasera.'),
+          (0, 7, 30, 'Oggi si corre: ${race.name}. Buona gara!'),
+        ];
+        for (final (off, h, m, text) in slots) {
+          final t = tz.TZDateTime(
+            tz.local,
+            day.year,
+            day.month,
+            day.day + off,
+            h,
+            m,
+          );
+          if (!t.isAfter(now) || n >= 30) continue;
+          await _plugin.zonedSchedule(
+            id: 1000 + n++,
+            scheduledDate: t,
+            notificationDetails: details,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            title: 'Gara',
+            body: text,
+          );
+        }
+      }
     } catch (e) {
       debugPrint('Promemoria: $e');
     }

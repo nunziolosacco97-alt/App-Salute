@@ -5,6 +5,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../data/store.dart';
+
 /// Tracciamento GPS della corsa: distanza, tempo, passo.
 /// DA PROVARE SUL TELEFONO (serve il GPS, non testabile nel container).
 class RunTracker extends ChangeNotifier {
@@ -13,6 +15,7 @@ class RunTracker extends ChangeNotifier {
   final _sw = Stopwatch();
   double meters = 0;
   final List<Position> track = [];
+  final List<TrackPoint> points = [];
   String? error;
   bool get running => _sw.isRunning;
   Duration get elapsed => _sw.elapsed;
@@ -58,6 +61,7 @@ class RunTracker extends ChangeNotifier {
     }
     meters = 0;
     track.clear();
+    points.clear();
     _last = null;
     final LocationSettings settings = (!kIsWeb && Platform.isAndroid)
         ? AndroidSettings(
@@ -90,10 +94,35 @@ class RunTracker extends ChangeNotifier {
       }
       _last = p;
       track.add(p);
+      points.add(
+        TrackPoint(p.latitude, p.longitude, meters, _sw.elapsed.inSeconds),
+      );
       notifyListeners();
     });
     notifyListeners();
     return true;
+  }
+
+  /// Il tracciato da salvare: un punto ogni 15 m circa (più il primo e
+  /// l'ultimo), con le coordinate a 5 decimali (~1 m).
+  List<TrackPoint> thinnedTrack() {
+    final out = <TrackPoint>[];
+    for (var i = 0; i < points.length; i++) {
+      final p = points[i];
+      if (i == 0 ||
+          i == points.length - 1 ||
+          p.meters - out.last.meters >= 15) {
+        out.add(
+          TrackPoint(
+            double.parse(p.lat.toStringAsFixed(5)),
+            double.parse(p.lon.toStringAsFixed(5)),
+            p.meters.roundToDouble(),
+            p.sec,
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   void pause() {

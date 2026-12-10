@@ -24,20 +24,45 @@ class WeightEntry {
 }
 
 /// Una corsa (dall'orologio via Health Connect o dal GPS del telefono).
+/// Un punto del tracciato GPS: posizione, metri percorsi e secondi di corsa
+/// (in movimento, senza le pause) da quando è partita.
+class TrackPoint {
+  final double lat, lon, meters;
+  final int sec;
+  const TrackPoint(this.lat, this.lon, this.meters, this.sec);
+  List<num> toJson() => [lat, lon, meters, sec];
+  factory TrackPoint.fromJson(List j) => TrackPoint(
+    (j[0] as num).toDouble(),
+    (j[1] as num).toDouble(),
+    (j[2] as num).toDouble(),
+    (j[3] as num).toInt(),
+  );
+}
+
 class RunEntry {
   final DateTime at;
   final double km;
   final int seconds;
   final int? avgHr;
   final String source; // 'OnePlus Watch 3' | 'GPS telefono'
-  const RunEntry(this.at, this.km, this.seconds, this.avgHr, this.source);
+  final List<TrackPoint>? track; // solo per le corse registrate con l'app
+  const RunEntry(
+    this.at,
+    this.km,
+    this.seconds,
+    this.avgHr,
+    this.source, {
+    this.track,
+  });
   double get paceMinKm => km <= 0 ? 0 : seconds / 60 / km;
+  double get speedKmh => seconds <= 0 ? 0 : km / (seconds / 3600);
   Map<String, dynamic> toJson() => {
     'at': at.toIso8601String(),
     'km': km,
     's': seconds,
     'hr': avgHr,
     'src': source,
+    if (track != null) 'trk': track!.map((p) => p.toJson()).toList(),
   };
   factory RunEntry.fromJson(Map<String, dynamic> j) => RunEntry(
     DateTime.parse(j['at']),
@@ -45,6 +70,114 @@ class RunEntry {
     j['s'],
     j['hr'],
     j['src'] ?? '',
+    track: j['trk'] == null
+        ? null
+        : [for (final p in j['trk'] as List) TrackPoint.fromJson(p as List)],
+  );
+}
+
+/// Una zona che dai un nome (es. "Piazza d'Armi"): un punto con un raggio.
+/// I record della zona contano le corse che partono da qui dentro.
+class Zone {
+  final String id, name;
+  final double lat, lon, radius; // gradi, gradi, metri
+  final int distM; // distanza dei record della zona (m)
+  const Zone(
+    this.id,
+    this.name,
+    this.lat,
+    this.lon,
+    this.radius, {
+    this.distM = 5000,
+  });
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'lat': lat,
+    'lon': lon,
+    'r': radius,
+    'd': distM,
+  };
+  factory Zone.fromJson(Map<String, dynamic> j) => Zone(
+    j['id'],
+    j['name'],
+    (j['lat'] as num).toDouble(),
+    (j['lon'] as num).toDouble(),
+    (j['r'] as num).toDouble(),
+    distM: j['d'] ?? 5000,
+  );
+}
+
+/// Una gara in calendario, con l'eventuale risultato.
+class Race {
+  final String id, name, place;
+  final DateTime date; // solo il giorno
+  final double km;
+  final String bib;
+  final double cost;
+  final int? goalSec, resultSec, resultPos, resultTotal;
+  final bool remind;
+  const Race(
+    this.id,
+    this.name,
+    this.date,
+    this.km, {
+    this.place = '',
+    this.bib = '',
+    this.cost = 0,
+    this.goalSec,
+    this.remind = true,
+    this.resultSec,
+    this.resultPos,
+    this.resultTotal,
+  });
+  bool get hasResult => resultSec != null;
+  int daysLeft(DateTime now) => DateTime(
+    date.year,
+    date.month,
+    date.day,
+  ).difference(DateTime(now.year, now.month, now.day)).inDays;
+  Race withResult(int sec, int? pos, int? total) => Race(
+    id,
+    name,
+    date,
+    km,
+    place: place,
+    bib: bib,
+    cost: cost,
+    goalSec: goalSec,
+    remind: remind,
+    resultSec: sec,
+    resultPos: pos,
+    resultTotal: total,
+  );
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'date': dayKey(date),
+    'km': km,
+    'place': place,
+    'bib': bib,
+    'cost': cost,
+    'goal': goalSec,
+    'remind': remind,
+    'res': resultSec,
+    'pos': resultPos,
+    'tot': resultTotal,
+  };
+  factory Race.fromJson(Map<String, dynamic> j) => Race(
+    j['id'],
+    j['name'],
+    DateTime.parse(j['date']),
+    (j['km'] as num).toDouble(),
+    place: j['place'] ?? '',
+    bib: j['bib'] ?? '',
+    cost: (j['cost'] as num? ?? 0).toDouble(),
+    goalSec: j['goal'],
+    remind: j['remind'] ?? true,
+    resultSec: j['res'],
+    resultPos: j['pos'],
+    resultTotal: j['tot'],
   );
 }
 
@@ -302,6 +435,8 @@ class Store extends ChangeNotifier {
   final List<WalkEntry> walks = [];
   final List<Goal> goals = [];
   final List<ExerciseSession> sessions = [];
+  final List<Zone> zones = [];
+  final List<Race> races = [];
   final List<ExerciseDef> exercises = [...defaultExercises];
   int exerciseGoalMin = 10;
 
@@ -513,6 +648,39 @@ class Store extends ChangeNotifier {
     return true;
   }
 
+  // ------------------------------------------------------------ zone e gare
+  void saveZone(Zone z) {
+    final i = zones.indexWhere((e) => e.id == z.id);
+    i >= 0 ? zones[i] = z : zones.add(z);
+    _changed();
+  }
+
+  void deleteZone(String id) {
+    zones.removeWhere((e) => e.id == id);
+    _changed();
+  }
+
+  void saveRace(Race r) {
+    final i = races.indexWhere((e) => e.id == r.id);
+    i >= 0 ? races[i] = r : races.add(r);
+    races.sort((a, b) => a.date.compareTo(b.date));
+    _changed();
+  }
+
+  void deleteRace(String id) {
+    races.removeWhere((e) => e.id == id);
+    _changed();
+  }
+
+  /// La prossima gara non ancora corsa (oggi compreso).
+  Race? get nextRace {
+    final now = DateTime.now();
+    for (final r in races) {
+      if (!r.hasResult && r.daysLeft(now) >= 0) return r;
+    }
+    return null;
+  }
+
   // ------------------------------------------------------------ esercizi
   ExerciseDef? exerciseById(String id) {
     for (final e in exercises) {
@@ -601,6 +769,8 @@ class Store extends ChangeNotifier {
     runs.clear();
     walks.clear();
     sessions.clear();
+    zones.clear();
+    races.clear();
     demo = false;
     _changed();
   }
@@ -629,6 +799,8 @@ class Store extends ChangeNotifier {
     'sessions': sessions.map((e) => e.toJson()).toList(),
     'exercises': exercises.map((e) => e.toJson()).toList(),
     'exGoal': exerciseGoalMin,
+    'zones': zones.map((e) => e.toJson()).toList(),
+    'races': races.map((e) => e.toJson()).toList(),
   };
 
   Future<void> _save() async {
@@ -720,6 +892,12 @@ class Store extends ChangeNotifier {
       ..clear()
       ..addAll(ex.isEmpty ? defaultExercises : ex);
     exerciseGoalMin = j['exGoal'] ?? 10;
+    zones
+      ..clear()
+      ..addAll(((j['zones'] ?? []) as List).map((e) => Zone.fromJson(e)));
+    races
+      ..clear()
+      ..addAll(((j['races'] ?? []) as List).map((e) => Race.fromJson(e)));
     demo = false;
     notifyListeners();
     if (save) _save();

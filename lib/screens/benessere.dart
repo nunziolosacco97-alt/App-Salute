@@ -1298,32 +1298,87 @@ class RicordiPage extends StatelessWidget {
       ],
     ),
   );
+  static const _mesi = [
+    'gennaio',
+    'febbraio',
+    'marzo',
+    'aprile',
+    'maggio',
+    'giugno',
+    'luglio',
+    'agosto',
+    'settembre',
+    'ottobre',
+    'novembre',
+    'dicembre',
+  ];
+  static const _giorni = [
+    'Lunedì',
+    'Martedì',
+    'Mercoledì',
+    'Giovedì',
+    'Venerdì',
+    'Sabato',
+    'Domenica',
+  ];
+
+  /// L'umore salvato più vicino a [daysAgo] giorni fa (entro una settimana).
+  MoodEntry? _near(int daysAgo) {
+    final target = DateTime.now().subtract(Duration(days: daysAgo));
+    MoodEntry? best;
+    var bd = 8;
+    for (final m in store.moods) {
+      final d = m.day.difference(target).inDays.abs();
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  Widget _from(MoodEntry m, String when, Color a, Color b) => _r(
+    a,
+    b,
+    when,
+    '${_giorni[m.day.weekday - 1]} ${m.day.day} ${_mesi[m.day.month - 1]}'
+    '${m.day.year != DateTime.now().year ? ' ${m.day.year}' : ''}',
+    m.feelings.isNotEmpty ? m.feelings.first : m.label,
+    m.note.isEmpty ? 'Umore: ${m.label}.' : m.note,
+  );
+
   @override
-  Widget build(BuildContext context) =>
-      _page('BENESSERE', title: 'RICORDI', dockLabel: 'Aggiungi ricordo', [
-        subTitle("Un po' di\ntempo fa", size: 40, top: 24),
-        const SizedBox(height: 8),
-        Text(
-          'Le foto e le note delle tue giornate, ogni 3 mesi e ogni anno.',
-          style: outfit(12, color: C.mute, h: 1.4),
-        ),
-        _r(
-          C.accent2,
-          _lav1,
-          '3 MESI FA',
-          'Domenica 9 agosto',
-          'Motivato',
-          'Prima uscita lunga dopo le ferie. Fatica, ma bella sensazione.',
-        ),
-        _r(
-          _lav1,
-          const Color(0xFFC4B6EE),
-          '1 ANNO FA',
-          'Domenica 9 novembre 2025',
-          'Sereno',
-          'Giornata tranquilla. Mi ripromettevo di iniziare a correre di più.',
-        ),
-      ]);
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, _) {
+      final tre = _near(90), anno = _near(365);
+      return _page(
+        'BENESSERE',
+        title: 'RICORDI',
+        dockLabel: 'Aggiungi ricordo',
+        [
+          subTitle("Un po' di\ntempo fa", size: 40, top: 24),
+          const SizedBox(height: 8),
+          Text(
+            'Le note delle tue giornate, di 3 mesi e di un anno fa.',
+            style: outfit(12, color: C.mute, h: 1.4),
+          ),
+          if (tre == null && anno == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Text(
+                'Ancora nessun ricordo: compariranno quando avrai registrato '
+                'l’umore per qualche mese.',
+                style: outfit(13, color: C.mute, h: 1.4),
+              ),
+            ),
+          if (tre != null) _from(tre, '3 MESI FA', C.accent2, _lav1),
+          if (anno != null)
+            _from(anno, '1 ANNO FA', _lav1, const Color(0xFFC4B6EE)),
+        ],
+      );
+    },
+  );
 }
 
 // ------------------------------------------------------------ RIEPILOGO

@@ -46,7 +46,7 @@ Widget runTabs(BuildContext c, String active) => SingleChildScrollView(
         ('Record', const RecordPage()),
         ('Zone', const ZonePage()),
         ('Riepilogo', const RiepilogoCorsaPage()),
-        ('Piano', const PianoPage()),
+        ('Settimana', const PianoPage()),
       ]) ...[
         GestureDetector(
           onTap: n == active
@@ -65,15 +65,6 @@ Widget runTabs(BuildContext c, String active) => SingleChildScrollView(
 // ----------------------------------------------------------------- PIANO
 class PianoPage extends StatelessWidget {
   const PianoPage({super.key});
-  static const _days = [
-    ('Lun 23', 'Corsa media', '8 km · 5\'45"', 'done'),
-    ('Mar 24', 'Riposo', 'Camminata libera', 'done'),
-    ('Mer 25', 'Ritmo gara', '5 km · 5\'30"', 'today'),
-    ('Gio 26', 'Scarico', '4 km facili', 'todo'),
-    ('Ven 27', 'Riposo', 'Stretching e idratazione', 'todo'),
-    ('Sab 28', 'Attivazione', '3 km + 4 allunghi', 'todo'),
-    ('Dom 29', 'Mezza maratona', '21.1 km · obiettivo 1:56', 'race'),
-  ];
   Widget _status(String s) {
     switch (s) {
       case 'done':
@@ -114,55 +105,100 @@ class PianoPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: PhonePage(
       title: 'PIANO',
-      right: 'ULTIMI 7 GIORNI',
+      right: 'SETTIMANA',
       dock: Section.sport,
       dockLabel: 'Sport',
       action: Align(
         alignment: Alignment.centerLeft,
         child: startRunButton(context),
       ),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          pageTitle('Verso\nla gara'),
-          const SizedBox(height: 8),
-          Text(
-            'Scarico negli ultimi giorni, poi ritmo gara. Indicativo: adattalo a te.',
-            style: outfit(12, color: C.mute, h: 1.4),
-          ),
-          for (final (d, t, s, st) in _days)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Glass(
-                radius: 18,
-                ring: (st == 'today' || st == 'race') ? C.accent : null,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 56,
-                      child: Text(d, style: outfit(12, color: C.mute)),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(t, style: outfit(14)),
-                          Text(s, style: outfit(11, color: C.mute)),
-                        ],
-                      ),
-                    ),
-                    _status(st),
-                  ],
-                ),
+      body: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day);
+          final next = store.nextRace;
+          final days = [
+            for (var i = 0; i < 7; i++) today.subtract(Duration(days: i)),
+          ];
+          return ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              pageTitle('La tua\nsettimana'),
+              const SizedBox(height: 8),
+              Text(
+                next == null
+                    ? 'Quello che hai corso negli ultimi 7 giorni.'
+                    : 'Prossima gara: ${next.name}, tra ${next.daysLeft(now)} giorni.',
+                style: outfit(12, color: C.mute, h: 1.4),
               ),
-            ),
-          const SizedBox(height: 14),
-          runTabs(context, 'Piano'),
-        ],
+              for (final d in days)
+                Builder(
+                  builder: (_) {
+                    final runs = [
+                      for (final r in store.runs)
+                        if (r.at.year == d.year &&
+                            r.at.month == d.month &&
+                            r.at.day == d.day)
+                          r,
+                    ];
+                    final km = runs.fold<double>(0, (a, r) => a + r.km);
+                    final sec = runs.fold<int>(0, (a, r) => a + r.seconds);
+                    final isToday = d == today;
+                    final st = runs.isNotEmpty
+                        ? 'done'
+                        : (isToday ? 'today' : 'todo');
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Glass(
+                        radius: 18,
+                        ring: isToday ? C.accent : null,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 56,
+                              child: Text(
+                                fmtShort(d),
+                                style: outfit(12, color: C.mute),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    runs.isEmpty
+                                        ? (isToday ? 'Oggi' : 'Riposo')
+                                        : (runs.length == 1
+                                              ? 'Corsa'
+                                              : '${runs.length} corse'),
+                                    style: outfit(14),
+                                  ),
+                                  Text(
+                                    runs.isEmpty
+                                        ? 'nessuna corsa'
+                                        : '${km.toStringAsFixed(1)} km · ${fmtPace(sec / 60 / km)}/km',
+                                    style: outfit(11, color: C.mute),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _status(st),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              const SizedBox(height: 14),
+              runTabs(context, 'Settimana'),
+            ],
+          );
+        },
       ),
     ),
   );

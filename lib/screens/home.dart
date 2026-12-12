@@ -131,23 +131,49 @@ class SportPage extends StatelessWidget {
         const SizedBox(height: 18),
         Text('Corsa', style: outfit(80, w: FontWeight.w300, ls: -1.6, h: 1)),
         const SizedBox(height: 10),
-        label('ULTIMA ATTIVITÀ · MARTEDÌ 3 NOVEMBRE', ls: 1.4, size: 12),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('11.02 km', style: ndot(34)),
-            accentDot(),
-          ],
-        ),
-        const SizedBox(height: 18),
-        const Spark([1, 2, 3, 3.6, 4.4, 5, 5.3, 5.6]),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (final k in ['km 1', '3', '5', '7', '10'])
-              Text(k, style: outfit(11, color: C.mute)),
-          ],
+        ListenableBuilder(
+          listenable: store,
+          builder: (context, _) {
+            final runs = store.runs;
+            if (runs.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Nessuna corsa ancora. Avviane una o importala dall’orologio.',
+                  style: outfit(13, color: C.mute, h: 1.4),
+                ),
+              );
+            }
+            final last = runs.first;
+            final recent = runs.take(8).toList().reversed.toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                label(
+                  'ULTIMA ATTIVITÀ · ${fmtWhen(last.at).toUpperCase()}',
+                  ls: 1.4,
+                  size: 12,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${last.km.toStringAsFixed(2)} km', style: ndot(34)),
+                    accentDot(),
+                  ],
+                ),
+                if (recent.length > 1) ...[
+                  const SizedBox(height: 18),
+                  Spark([for (final r in recent) r.km]),
+                  const SizedBox(height: 4),
+                  Text(
+                    'km delle ultime ${recent.length} corse',
+                    style: outfit(11, color: C.mute),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
         const SizedBox(height: 18),
         Container(
@@ -159,7 +185,7 @@ class SportPage extends StatelessWidget {
             children: [
               for (final (a, b) in [
                 ('Intervalli', 'a serie'),
-                ('Mezza', 'allenamento'),
+                ('Gare', 'calendario'),
                 ('Esercizi', 'plank e altro'),
               ])
                 Expanded(
@@ -171,7 +197,7 @@ class SportPage extends StatelessWidget {
                     ),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: a == 'Mezza'
+                      onTap: a == 'Gare'
                           ? () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => const GarePage(),

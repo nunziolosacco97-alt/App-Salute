@@ -128,47 +128,49 @@ void main() {
     );
   });
 
-  for (final (name, page) in <(String, Widget)>[
-    ('Prospetto', const ProspettoPage()),
-    ('Calendario', const CalendarioPage()),
-    ('Riepilogo settimana', const RiepilogoSettimanaPage()),
-    ('Riepilogo mese', const RiepilogoMesePage()),
-    ('Storico corse', const StoricoPage()),
-    ('Movimento', const MovimentoPage()),
-    ('Camminata rilevata', const CamminataRilevataPage()),
-    ('Riepilogo camminata', const RiepilogoCamminataPage()),
-    ('Dati e backup', const DatiPage()),
-    ('Promemoria', const PromemoriaPage()),
-    ('Cerca alimento', const CercaAlimentoPage()),
-    ('Cerca recenti', const CercaAlimentoPage(recenti: true)),
-    ('Benessere oggi', const BenesserePage()),
-    ('IMC', const ImcPage()),
-    ('Andamento peso', const AndamentoPesoPage()),
-    ('Riepilogo corsa', const RiepilogoPage()),
-    ('Record', const RecordPage()),
-    ('Zone', const ZonePage()),
-    ('Nuova zona', const NuovaZonaPage()),
-    ('Gare', const GarePage()),
-    ('Nuova gara', const NuovaGaraPage()),
-    ('Riepilogo andamento', const RiepilogoCorsaPage()),
-    ('Obiettivi', const ObiettiviPage()),
-    ('Nuovo obiettivo', const NuovoObiettivoPage()),
-    ('Dettaglio obiettivo', const ObiettivoDettaglioPage(goalId: 'g2')),
-  ]) {
-    testWidgets('$name si disegna con dati salvati', (t) async {
-      ignoreOverflow();
-      t.view.physicalSize = const Size(390, 1000);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      if (name == 'Dettaglio obiettivo') {
+  for (final full in [false, true])
+    for (final (name, page) in <(String, Widget)>[
+      ('Prospetto', const ProspettoPage()),
+      ('Calendario', const CalendarioPage()),
+      ('Riepilogo settimana', const RiepilogoSettimanaPage()),
+      ('Riepilogo mese', const RiepilogoMesePage()),
+      ('Storico corse', const StoricoPage()),
+      ('Movimento', const MovimentoPage()),
+      ('Camminata rilevata', const CamminataRilevataPage()),
+      ('Riepilogo camminata', const RiepilogoCamminataPage()),
+      ('Dati e backup', const DatiPage()),
+      ('Promemoria', const PromemoriaPage()),
+      ('Cerca alimento', const CercaAlimentoPage()),
+      ('Cerca recenti', const CercaAlimentoPage(recenti: true)),
+      ('Benessere oggi', const BenesserePage()),
+      ('IMC', const ImcPage()),
+      ('Andamento peso', const AndamentoPesoPage()),
+      ('Riepilogo corsa', const RiepilogoPage()),
+      ('Record', const RecordPage()),
+      ('Zone', const ZonePage()),
+      ('Nuova zona', const NuovaZonaPage()),
+      ('Gare', const GarePage()),
+      ('Nuova gara', const NuovaGaraPage()),
+      ('Riepilogo andamento', const RiepilogoCorsaPage()),
+      ('Obiettivi', const ObiettiviPage()),
+      ('Nuovo obiettivo', const NuovoObiettivoPage()),
+      ('Dettaglio obiettivo', const ObiettivoDettaglioPage(goalId: 'g2')),
+    ]) {
+      testWidgets('$name si disegna ${full ? 'con dati' : 'vuota'}', (t) async {
+        ignoreOverflow();
         store.clearAll();
-        store.saveGoal(Goal('g2', 'Dieta', '', 'Cibo', 1, 5, true));
-      }
-      await t.pumpWidget(MaterialApp(home: page));
-      await t.pump();
-      expect(noException(t), true);
-    });
-  }
+        if (full) seedFixture();
+        t.view.physicalSize = const Size(390, 1000);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        if (name == 'Dettaglio obiettivo') {
+          store.saveGoal(Goal('g2', 'Dieta', '', 'Cibo', 1, 5, true));
+        }
+        await t.pumpWidget(MaterialApp(home: page));
+        await t.pump();
+        expect(noException(t), true);
+      });
+    }
 
   test('record: finestra migliore, zone, gare e riepiloghi', () {
     // 3 m/s costanti: 1 km in 333 s; ultimi 2 km più veloci (4 m/s).
@@ -418,3 +420,188 @@ void main() {
 }
 
 bool noException(WidgetTester t) => t.takeException() == null;
+
+/// Dati di prova solo per i test (l'app parte vuota).
+void seedFixture() {
+  final now = DateTime.now();
+  final d0 = DateTime(now.year, now.month, now.day);
+  const series = [
+    114.8,
+    114.6,
+    114.4,
+    114.1,
+    113.8,
+    113.0,
+    112.8,
+    112.0,
+    111.5,
+    110.8,
+  ];
+  for (var i = 0; i < series.length; i++) {
+    store.weights.add(
+      WeightEntry(
+        d0
+            .subtract(Duration(days: 7 * (series.length - i) + 2))
+            .add(const Duration(hours: 7)),
+        series[i],
+        'Mi Scale 2',
+      ),
+    );
+  }
+  store.weights.add(
+    WeightEntry(
+      d0.subtract(const Duration(days: 4, hours: -7)),
+      110.8,
+      'Mi Scale 2',
+    ),
+  );
+  store.weights.add(
+    WeightEntry(
+      d0.subtract(const Duration(days: 2, hours: -7)),
+      110.7,
+      'Mi Scale 2',
+    ),
+  );
+  store.weights.add(
+    WeightEntry(
+      d0.add(const Duration(hours: 7, minutes: 12)),
+      110.5,
+      'Mi Scale 2',
+    ),
+  );
+  store.weights.sort((a, b) => a.at.compareTo(b.at));
+  store.meals.addAll([
+    MealEntry(
+      d0.add(const Duration(hours: 8)),
+      'Colazione',
+      'Yogurt e cereali',
+      342,
+      carbs: 48,
+      protein: 14,
+      fat: 9,
+      nova: 3,
+    ),
+    MealEntry(
+      d0.add(const Duration(hours: 13)),
+      'Pranzo',
+      'Pollo e riso',
+      570,
+      carbs: 52,
+      protein: 40,
+      fat: 16,
+      nova: 1,
+    ),
+    MealEntry(
+      d0.add(const Duration(hours: 17)),
+      'Merenda',
+      'Mela',
+      60,
+      carbs: 8,
+      protein: 4,
+      fat: 4,
+      nova: 1,
+    ),
+  ]);
+  const past = [1718, 1790, 1760, 2100, 1780, 1700];
+  for (var i = 0; i < past.length; i++) {
+    store.meals.add(
+      MealEntry(
+        d0.subtract(Duration(days: i + 1)).add(const Duration(hours: 13)),
+        'Pranzo',
+        'Giornata di esempio',
+        past[i],
+        carbs: past[i] * .11,
+        protein: past[i] * .057,
+        fat: past[i] * .031,
+      ),
+    );
+  }
+  const pm = [3, 2, 2, 1, 2, 3];
+  const ps = [10200, 9300, 12000, 6400, 10500, 8800];
+  const pf = [
+    ['Motivato', 'Grato'],
+    ['Grato'],
+    ['Motivato'],
+    ['Stanco'],
+    ['Motivato', 'Calmo'],
+    ['Grato'],
+  ];
+  for (var i = 0; i < pm.length; i++) {
+    final d = d0.subtract(Duration(days: i + 1));
+    store.moods.add(MoodEntry(d, pm[i], List<String>.from(pf[i])));
+    store.steps[dayKey(d)] = ps[i];
+  }
+  store.moods.add(MoodEntry(d0, 2, ['Motivato', 'Grato']));
+  store.goals.addAll([
+    Goal(
+      'g1',
+      'Corsa',
+      '3 uscite a settimana verso la mezza',
+      'Sport',
+      0,
+      3,
+      false,
+      {
+        dayKey(d0.subtract(const Duration(days: 2))),
+        dayKey(d0.subtract(const Duration(days: 4))),
+      },
+    ),
+    Goal(
+      'g2',
+      'Dieta nel tetto',
+      'Tetto kcal e niente NOVA 4',
+      'Cibo',
+      1,
+      5,
+      true,
+    ),
+    Goal(
+      'g3',
+      '10.000 passi',
+      'Obiettivo giornaliero',
+      'Movimento',
+      3,
+      7,
+      true,
+    ),
+  ]);
+  store.steps[dayKey(d0)] = 7842;
+  store.walks
+    ..add(
+      WalkEntry(
+        DateTime(d0.year, d0.month, d0.day, 17, 42),
+        3.84,
+        2300,
+        steps: 5140,
+        avgHr: 108,
+        kcal: 196,
+      ),
+    )
+    ..add(
+      WalkEntry(
+        DateTime(d0.year, d0.month, d0.day - 1, 12, 10),
+        2.31,
+        1450,
+        steps: 3120,
+        avgHr: 104,
+        kcal: 120,
+      ),
+    );
+  for (final (daysAgo, km, sec, hr) in [
+    (2, 6.02, 1934, 158),
+    (8, 11.02, 3580, 162),
+    (10, 8.40, 2770, 155),
+    (13, 5.10, 1625, 160),
+    (17, 14.20, 4780, 157),
+  ]) {
+    store.runs.add(
+      RunEntry(
+        DateTime(d0.year, d0.month, d0.day - daysAgo, 7, 30),
+        km,
+        sec,
+        hr,
+        'OnePlus Watch 3',
+      ),
+    );
+  }
+}

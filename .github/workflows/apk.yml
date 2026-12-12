@@ -41,9 +41,8 @@ jobs:
             echo "Font Ndot assenti: build senza."
           fi
 
-      # Firma stabile (segreti del repository). Senza segreti l'APK è firmato
-      # con una chiave di debug e non si installa sopra una versione firmata
-      # in modo diverso.
+      # Firma stabile (segreti del repository): l'app si aggiorna solo se ogni
+      # build è firmata con la stessa chiave, quindi senza segreti si ferma.
       - name: Firma
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -54,7 +53,8 @@ jobs:
             printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=app\nkeyPassword=%s\n' "$PW" "$PW" > android/key.properties
             echo "APK firmato con la chiave del repository."
           else
-            echo "Nessuna chiave nei segreti: firma di debug."
+            echo "::error::Mancano i segreti ANDROID_KEYSTORE_BASE64 e ANDROID_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions). Senza, l'APK avrebbe una firma diversa e non si aggiornerebbe sopra la versione installata."
+            exit 1
           fi
 
       - run: flutter pub get
@@ -63,11 +63,6 @@ jobs:
       # Versione più leggera solo per telefoni a 64 bit (come il Nothing Phone).
       - name: APK leggero (arm64)
         run: flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=${{ github.run_number }}
-
-      # Versione di prova (debug), come quella che installi da PC con
-      # `flutter run`: serve a capire se il problema è solo della release.
-      - name: APK di prova (debug, arm64)
-        run: flutter build apk --debug --target-platform android-arm64 --build-number=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -84,9 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk App-Salute-Android-arm64.apk
-          cp build/app/outputs/flutter-apk/app-release.apk App-Salute-Android-universale.apk
-          cp build/app/outputs/flutter-apk/app-debug.apk App-Salute-Android-PROVA-debug.apk
-          gh release create "build-${{ github.run_number }}" App-Salute-Android-arm64.apk App-Salute-Android-universale.apk App-Salute-Android-PROVA-debug.apk \
+          gh release create "build-${{ github.run_number }}" App-Salute-Android-arm64.apk \
             --title "App Salute · build ${{ github.run_number }}" \
             --notes "APK compilato da ${{ github.sha }}" \
             --prerelease --target "${{ github.sha }}"

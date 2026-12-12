@@ -404,12 +404,9 @@ class Goal {
   );
 }
 
-/// Dati dell'app, salvati in locale. All'inizio contiene dati di esempio
-/// (`demo`), che "Elimina tutti i dati" cancella.
+/// Dati dell'app, salvati in locale. All'inizio è tutto vuoto.
 class Store extends ChangeNotifier {
-  Store._() {
-    _seedDemo();
-  }
+  Store._();
   static final Store instance = Store._();
 
   static const slots = ['Colazione', 'Pranzo', 'Cena', 'Merenda'];
@@ -425,7 +422,6 @@ class Store extends ChangeNotifier {
   double idealKg = 85;
   int heightCm = 185;
   double carbsGoal = 220, proteinGoal = 110, fatGoal = 60;
-  bool demo = true;
 
   final List<WeightEntry> weights = [];
   final List<MealEntry> meals = [];
@@ -771,12 +767,10 @@ class Store extends ChangeNotifier {
     sessions.clear();
     zones.clear();
     races.clear();
-    demo = false;
     _changed();
   }
 
   void _changed() {
-    demo = false;
     notifyListeners();
     _save();
   }
@@ -810,7 +804,7 @@ class Store extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Carica i dati salvati; se non ce ne sono restano quelli di esempio.
+  /// Carica i dati salvati; se non ce ne sono l'app resta vuota.
   Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
@@ -898,193 +892,8 @@ class Store extends ChangeNotifier {
     races
       ..clear()
       ..addAll(((j['races'] ?? []) as List).map((e) => Race.fromJson(e)));
-    demo = false;
     notifyListeners();
     if (save) _save();
-  }
-
-  void _seedDemo() {
-    final now = DateTime.now();
-    final d0 = DateTime(now.year, now.month, now.day);
-    const series = [
-      114.8,
-      114.6,
-      114.4,
-      114.1,
-      113.8,
-      113.0,
-      112.8,
-      112.0,
-      111.5,
-      110.8,
-    ];
-    for (var i = 0; i < series.length; i++) {
-      weights.add(
-        WeightEntry(
-          d0
-              .subtract(Duration(days: 7 * (series.length - i) + 2))
-              .add(const Duration(hours: 7)),
-          series[i],
-          'Mi Scale 2',
-        ),
-      );
-    }
-    weights.add(
-      WeightEntry(
-        d0.subtract(const Duration(days: 4, hours: -7)),
-        110.8,
-        'Mi Scale 2',
-      ),
-    );
-    weights.add(
-      WeightEntry(
-        d0.subtract(const Duration(days: 2, hours: -7)),
-        110.7,
-        'Mi Scale 2',
-      ),
-    );
-    weights.add(
-      WeightEntry(
-        d0.add(const Duration(hours: 7, minutes: 12)),
-        110.5,
-        'Mi Scale 2',
-      ),
-    );
-    weights.sort((a, b) => a.at.compareTo(b.at));
-    meals.addAll([
-      MealEntry(
-        d0.add(const Duration(hours: 8)),
-        'Colazione',
-        'Yogurt e cereali',
-        342,
-        carbs: 48,
-        protein: 14,
-        fat: 9,
-        nova: 3,
-      ),
-      MealEntry(
-        d0.add(const Duration(hours: 13)),
-        'Pranzo',
-        'Pollo e riso',
-        570,
-        carbs: 52,
-        protein: 40,
-        fat: 16,
-        nova: 1,
-      ),
-      MealEntry(
-        d0.add(const Duration(hours: 17)),
-        'Merenda',
-        'Mela',
-        60,
-        carbs: 8,
-        protein: 4,
-        fat: 4,
-        nova: 1,
-      ),
-    ]);
-    const past = [1718, 1790, 1760, 2100, 1780, 1700];
-    for (var i = 0; i < past.length; i++) {
-      meals.add(
-        MealEntry(
-          d0.subtract(Duration(days: i + 1)).add(const Duration(hours: 13)),
-          'Pranzo',
-          'Giornata di esempio',
-          past[i],
-          carbs: past[i] * .11,
-          protein: past[i] * .057,
-          fat: past[i] * .031,
-        ),
-      );
-    }
-    const pm = [3, 2, 2, 1, 2, 3];
-    const ps = [10200, 9300, 12000, 6400, 10500, 8800];
-    const pf = [
-      ['Motivato', 'Grato'],
-      ['Grato'],
-      ['Motivato'],
-      ['Stanco'],
-      ['Motivato', 'Calmo'],
-      ['Grato'],
-    ];
-    for (var i = 0; i < pm.length; i++) {
-      final d = d0.subtract(Duration(days: i + 1));
-      moods.add(MoodEntry(d, pm[i], List<String>.from(pf[i])));
-      steps[dayKey(d)] = ps[i];
-    }
-    moods.add(MoodEntry(d0, 2, ['Motivato', 'Grato']));
-    goals.addAll([
-      Goal(
-        'g1',
-        'Corsa',
-        '3 uscite a settimana verso la mezza',
-        'Sport',
-        0,
-        3,
-        false,
-        {
-          dayKey(d0.subtract(const Duration(days: 2))),
-          dayKey(d0.subtract(const Duration(days: 4))),
-        },
-      ),
-      Goal(
-        'g2',
-        'Dieta nel tetto',
-        'Tetto kcal e niente NOVA 4',
-        'Cibo',
-        1,
-        5,
-        true,
-      ),
-      Goal(
-        'g3',
-        '10.000 passi',
-        'Obiettivo giornaliero',
-        'Movimento',
-        3,
-        7,
-        true,
-      ),
-    ]);
-    steps[dayKey(d0)] = 7842;
-    walks
-      ..add(
-        WalkEntry(
-          DateTime(d0.year, d0.month, d0.day, 17, 42),
-          3.84,
-          2300,
-          steps: 5140,
-          avgHr: 108,
-          kcal: 196,
-        ),
-      )
-      ..add(
-        WalkEntry(
-          DateTime(d0.year, d0.month, d0.day - 1, 12, 10),
-          2.31,
-          1450,
-          steps: 3120,
-          avgHr: 104,
-          kcal: 120,
-        ),
-      );
-    for (final (daysAgo, km, sec, hr) in [
-      (2, 6.02, 1934, 158),
-      (8, 11.02, 3580, 162),
-      (10, 8.40, 2770, 155),
-      (13, 5.10, 1625, 160),
-      (17, 14.20, 4780, 157),
-    ]) {
-      runs.add(
-        RunEntry(
-          DateTime(d0.year, d0.month, d0.day - daysAgo, 7, 30),
-          km,
-          sec,
-          hr,
-          'OnePlus Watch 3',
-        ),
-      );
-    }
   }
 }
 

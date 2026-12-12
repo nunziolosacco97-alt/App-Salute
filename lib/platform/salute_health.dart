@@ -61,8 +61,6 @@ class SaluteHealth {
         lastMessage = 'Permessi negati';
         return false;
       }
-      // Primo collegamento reale: via i dati di esempio.
-      if (store.demo) store.clearAll();
       final now = DateTime.now();
       for (var i = 0; i < 14; i++) {
         final day = DateTime(now.year, now.month, now.day - i);
